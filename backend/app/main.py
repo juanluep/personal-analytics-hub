@@ -16,7 +16,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.api import activity, auth, climate, energy, health, sources
+from app.api import activity, auth, climate, energy, health, places, sources, visits
 from app.api.rate_limit import LoginRateLimiter
 from app.core.config import Settings, get_settings
 from app.core.db import build_db_engine, build_session_factory
@@ -99,6 +99,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(energy.router)
     app.include_router(climate.router)
     app.include_router(activity.router)
+    app.include_router(visits.router)
+    app.include_router(places.router)
     return app
 
 

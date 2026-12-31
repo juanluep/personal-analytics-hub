@@ -49,7 +49,7 @@ def make_event_handler(
                 return
             if sample.entity_id not in specs_by_entity:
                 return
-            counts = await ingest_samples(db, specs_by_entity, entity_pks, [sample])
+            counts = await ingest_samples(db, source_id, specs_by_entity, entity_pks, [sample])
             if counts["inserted"] or counts["duplicated"]:
                 await db.commit()
         except Exception:

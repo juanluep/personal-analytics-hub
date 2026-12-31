@@ -32,6 +32,11 @@ MAP_PATH = Path(__file__).resolve().parents[2] / "config" / "entities.example.js
 # Tablas en orden inverso de dependencias para limpiar entre pruebas
 TABLES_TO_CLEAN = (
     "state_events",
+    "location_samples",
+    "place_candidates",
+    "place_corrections",
+    "visits",
+    "detected_stops",
     "energy_daily",
     "climate_daily",
     "climate_intervals",
@@ -42,6 +47,8 @@ TABLES_TO_CLEAN = (
     "collection_cursors",
     "entities",
     "data_sources",
+    "known_zones",
+    "places",
     "sessions",
     "users",
 )

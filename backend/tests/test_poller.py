@@ -33,21 +33,43 @@ async def test_poll_filters_allowlist_and_deduplicates(catalog):
             datetime(2026, 12, 30, 9, minute, tzinfo=UTC),
             value,
         )
-    push_state(dataset, PERSONAL, datetime(2026, 12, 30, 9, 45, tzinfo=UTC), "casa")
+    # Tracker: coordenadas sintéticas públicas (centro de Sevilla), sin PII
+    push_state(
+        dataset,
+        PERSONAL,
+        datetime(2026, 12, 30, 9, 45, tzinfo=UTC),
+        "casa",
+        {"latitude": 37.3891, "longitude": -5.9845, "gps_accuracy": 25},
+    )
     rest = make_rest(dataset)
     specs_by_entity = {spec.entity_id: spec for spec in catalog.specs_enabled}
 
     first = await poll_once(rest, db, catalog.source.id, specs_by_entity, catalog.pks)
-    # /api/states devuelve el último estado por entidad: energía insertada y
-    # tracker ENRUTADO a location_samples (fase 3b), nunca a state_events
+    # Energía a state_events; tracker a location_samples (nunca state_events)
     assert first["inserted"] == 1
-    assert first["tracker_routed"] == 1
+    assert first["tracker_inserted"] == 1
     assert first["skipped"] == 0
 
-    # Muestra inalterada: el sondeo repetido no fabrica eventos nuevos
+    from sqlalchemy import func, select
+
+    from app.models import Entity, LocationSample, StateEvent
+
+    gps_rows = await db.execute(select(func.count()).select_from(LocationSample))
+    assert gps_rows.scalar_one() == 1
+    tracker_events = (
+        await db.execute(
+            select(StateEvent)
+            .join(Entity, StateEvent.entity_id == Entity.id)
+            .where(Entity.entity_id == PERSONAL)
+        )
+    ).scalar_one_or_none()
+    assert tracker_events is None  # GPS jamás en state_events
+
+    # Muestra inalterada: el sondeo repetido no fabrica muestras nuevas
     second = await poll_once(rest, db, catalog.source.id, specs_by_entity, catalog.pks)
     assert second["inserted"] == 0
     assert second["duplicated"] == 1
+    assert second["tracker_duplicated"] == 1
     assert await count_state_events(db, catalog.pks[ENERGY_ENTITY]) == 1
 
     # Nueva medición con marca de origen distinta sí se persiste

@@ -68,6 +68,7 @@ def build_state_event(
 
 async def ingest_samples(
     db: AsyncSession,
+    source_id: int,
     specs_by_entity: dict[str, EntitySpec],
     entity_pks: dict[str, int],
     samples: list[HaSample],
@@ -77,23 +78,30 @@ async def ingest_samples(
     """Ingere una tanda de muestras ya filtradas por allowlist.
 
     Mantiene el último valor numérico por entidad para detectar reinicios de
-    contadores en secuencias ordenadas (backfill). Devuelve contadores de
-    inserción y deduplicación.
+    contadores en secuencias ordenadas (backfill). El tracker (GPS) se enruta
+    a ``location_samples`` con TTL: jamás llega a ``state_events``.
     """
     prev_values = dict(prev_values or {})
     inserted = 0
     duplicated = 0
     skipped = 0
-    tracker_routed = 0
+    tracker_inserted = 0
+    tracker_duplicated = 0
+    tracker_skipped = 0
     for sample in samples:
         spec = specs_by_entity.get(sample.entity_id)
         if spec is None or not spec.enabled:
             skipped += 1
             continue
         if spec.role == "tracker":
-            # El tracker va a location_samples (fase 3b): jamás a state_events,
-            # ni siquiera su estado textual con atributos de posición.
-            tracker_routed += 1
+            # GPS: tabla aparte con huella y TTL de 7 días (fase 3b)
+            outcome = await _ingest_tracker_sample(db, source_id, spec, sample)
+            if outcome is None:
+                tracker_skipped += 1
+            elif outcome:
+                tracker_inserted += 1
+            else:
+                tracker_duplicated += 1
             continue
         entity_pk = entity_pks.get(sample.entity_id)
         if entity_pk is None:
@@ -116,5 +124,61 @@ async def ingest_samples(
         "inserted": inserted,
         "duplicated": duplicated,
         "skipped": skipped,
-        "tracker_routed": tracker_routed,
+        "tracker_inserted": tracker_inserted,
+        "tracker_duplicated": tracker_duplicated,
+        "tracker_skipped": tracker_skipped,
     }
+
+
+def _float_or_none(value: object) -> float | None:
+    try:
+        if value is None or value == "":
+            return None
+        parsed = float(value)  # type: ignore[arg-type]
+        return parsed if parsed == parsed else None  # rechaza NaN
+    except (TypeError, ValueError):
+        return None
+
+
+async def _ingest_tracker_sample(
+    db: AsyncSession, source_id: int, spec: EntitySpec, sample: HaSample
+) -> bool | None:
+    """Convierte una muestra del tracker en ``location_samples``.
+
+    Devuelve True (insertada), False (duplicada por huella) o None (sin
+    coordenadas válidas: se descarta sin inventar posición).
+    """
+    from app.repositories.mobility import insert_location_sample
+
+    latitude = _float_or_none(sample.attributes.get("latitude"))
+    longitude = _float_or_none(sample.attributes.get("longitude"))
+    if latitude is None or longitude is None:
+        return None
+    accuracy = _float_or_none(
+        sample.attributes.get("gps_accuracy") or sample.attributes.get("accuracy")
+    )
+    speed = _float_or_none(sample.attributes.get("speed"))
+    raw_zones = sample.attributes.get("in_zones") or []
+    if isinstance(raw_zones, str):
+        raw_zones = [raw_zones]
+    zone_keys = [str(zone) for zone in raw_zones][:16]
+
+    fingerprint = canonical_fingerprint(
+        SOURCE_KEY,
+        spec.entity_id,
+        sample.last_updated,
+        f"{latitude:.6f},{longitude:.6f}",
+        {"accuracy": accuracy, "zones": zone_keys},
+    )
+    return await insert_location_sample(
+        db,
+        source_id=source_id,
+        observed_at=sample.last_updated,
+        latitude=latitude,
+        longitude=longitude,
+        accuracy_m=accuracy,
+        speed_mps=speed,
+        zone_keys=zone_keys,
+        quality=["observed"],
+        fingerprint=fingerprint,
+    )

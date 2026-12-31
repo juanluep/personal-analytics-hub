@@ -38,7 +38,7 @@ async def poll_once(
         samples = await rest.get_all_states()
         allowed = [s for s in samples if s.entity_id in specs_by_entity]
         excluded = len(samples) - len(allowed)
-        counts = await ingest_samples(db, specs_by_entity, entity_pks, allowed)
+        counts = await ingest_samples(db, source_id, specs_by_entity, entity_pks, allowed)
         # Muestras fuera del mapa declarado: se cuentan, no se almacenan
         counts["skipped"] = counts["skipped"] + excluded
         last_instant = max((s.last_updated for s in allowed), default=started_at)

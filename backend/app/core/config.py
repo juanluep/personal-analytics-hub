@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     # La nube Kiosk es fuente secundaria explícita; desactivada por defecto.
     ha_kiosk_enabled: bool = False
 
+    # Visitas (fase 3b): TTL de coordenadas crudas con purga diaria (T24)
+    location_retention_days: int = 7
+
     log_level: str = "INFO"
 
     @property

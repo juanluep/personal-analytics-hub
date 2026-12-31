@@ -105,7 +105,7 @@ async def run_backfill(
                     # Reconciliación de desorden: ordenar por instante de origen
                     entity_samples.sort(key=lambda s: (s.last_changed, s.last_updated))
                     samples.extend(entity_samples)
-                counts = await ingest_samples(db, specs_by_entity, pks, samples)
+                counts = await ingest_samples(db, source_id, specs_by_entity, pks, samples)
                 result.inserted += counts["inserted"]
                 result.duplicated += counts["duplicated"]
                 result.skipped += counts["skipped"]

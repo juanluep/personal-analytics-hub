@@ -48,6 +48,10 @@ uv run uvicorn app.main:app --port 8901      # API local (health, auth, sources,
 # Analítica diaria (fase 2): worker a las 00:30 Europe/Madrid o manual
 uv run python -m app.cli consolidate --date 2026-12-30
 
+# Movilidad (fase 3): paradas/visitas ~03:30 y purga GPS ~04:30 en el worker
+uv run python -m app.cli detect-stops --date 2026-12-31
+uv run python -m app.cli purge-location
+
 # Frontend (desde frontend/)
 npm run lint && npm run typecheck && npm run test && npm run build
 npm run dev                                   # dev server en puerto 3000

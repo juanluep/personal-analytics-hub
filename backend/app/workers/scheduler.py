@@ -41,6 +41,8 @@ logger = logging.getLogger("pah.worker")
 WORKER_LOCK_KEY = 42123  # clave fija del advisory lock de PAH
 BACKFILL_INTERVAL_HOURS = 6
 CONSOLIDATION_CRON = {"hour": 0, "minute": 30}  # Europe/Madrid (docs/architecture.md)
+STOPS_CRON = {"hour": 3, "minute": 30}  # tras la consolidación del día
+PURGE_CRON = {"hour": 4, "minute": 30}  # TTL de coordenadas (T24)
 
 
 def ws_url_from(base_url: str) -> str:
@@ -81,12 +83,23 @@ class IngestionContext:
         )
 
     async def sync_catalog(self) -> None:
-        """Sincroniza data_sources/entities con el mapa declarativo."""
+        """Sincroniza data_sources/entities/zonas con el mapa declarativo."""
         async with self.factory() as db:
             source = await ensure_data_source(db, key=HOME_ASSISTANT_KEY, kind="home_assistant")
             counts = await ensure_entities(db, source.id, self.specs)
             self.source_id = source.id
             self.entity_pks = await entity_pks_by_id(db, source.id)
+            # Zonas conocidas (fase 3b): sin coordenadas, solo clave y radio
+            from app.ingestion.entity_map import load_raw_map
+            from app.repositories.mobility import ensure_known_zones
+
+            raw = load_raw_map(self.settings.ha_entity_map)
+            zones = [
+                (zone["id"], zone["radius_m"])
+                for zone in raw.get("personal", {}).get("zones", {}).values()
+                if zone.get("id") and zone.get("radius_m")
+            ]
+            await ensure_known_zones(db, zones)
             await db.commit()
         logger.info(
             "Catálogo sincronizado: %s", counts, extra={"job_key": "sync_catalog", "status": "ok"}
@@ -182,6 +195,51 @@ class IngestionContext:
                     extra={"job_key": "consolidate_day", "status": "error"},
                 )
 
+    async def stops_job(self) -> None:
+        """Detecta paradas y crea visitas del día anterior (~03:30 local)."""
+        from app.analytics.stops import detect_stops_for_day
+        from app.core.timeutil import local_day_bounds_utc
+
+        day = yesterday_local(datetime.now(UTC), self.tz)
+        start, end = local_day_bounds_utc(day, self.tz)
+        async with self.factory() as db:
+            try:
+                counts = await detect_stops_for_day(db, day, self.tz, start_utc=start, end_utc=end)
+                logger.info(
+                    "Paradas de %s detectadas",
+                    day.isoformat(),
+                    extra={"job_key": "detect_stops", "status": "ok", **counts},
+                )
+            except Exception as exc:
+                await db.rollback()
+                logger.warning(
+                    "Detección de paradas de %s fallida: %s",
+                    day.isoformat(),
+                    type(exc).__name__,
+                    extra={"job_key": "detect_stops", "status": "error"},
+                )
+
+    async def purge_job(self) -> None:
+        """T24: purga diaria de GPS vencido (~04:30 local)."""
+        from app.analytics.stops import purge_expired_location_data
+
+        async with self.factory() as db:
+            try:
+                counts = await purge_expired_location_data(
+                    db, retention_days=self.settings.location_retention_days
+                )
+                logger.info(
+                    "Purga de ubicaciones completada",
+                    extra={"job_key": "purge_location", "status": "ok", **counts},
+                )
+            except Exception as exc:
+                await db.rollback()
+                logger.warning(
+                    "Purga de ubicaciones fallida: %s",
+                    type(exc).__name__,
+                    extra={"job_key": "purge_location", "status": "error"},
+                )
+
 
 async def run_worker(settings: Settings) -> None:
     """Arranca el worker único (o termina si otra instancia tiene el lock)."""
@@ -223,6 +281,24 @@ async def run_worker(settings: Settings) -> None:
         **CONSOLIDATION_CRON,
         timezone=settings.app_timezone,
         id="consolidate_day",
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        context.stops_job,
+        "cron",
+        **STOPS_CRON,
+        timezone=settings.app_timezone,
+        id="detect_stops",
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        context.purge_job,
+        "cron",
+        **PURGE_CRON,
+        timezone=settings.app_timezone,
+        id="purge_location",
         max_instances=1,
         coalesce=True,
     )

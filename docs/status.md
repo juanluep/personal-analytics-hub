@@ -54,6 +54,22 @@ Las pruebas de integración limpiaban la BD compartida con el worker real: perdi
 
 Limitaciones de fase 2: compresor efectivo NULL hasta validación física; helpers `ha_helper` solo comparativos (sus contadores nacieron con la ingesta, sin histórico previo); la consolidación de 31/12 es parcial hasta el cierre del día; aún sin fase de informes ni UI de energía (fases 5-6).
 
+## Evidencia fase 3 (actividad y movilidad) · 31/12/2026
+
+Decisiones del usuario aplicadas: sección personal habilitada (GPS con TTL de 7 días confirmado), ingesta de `person`/`zone` (allowlist de atributos excluye lat/lon de `state_events`). OSM **desactivado** (`OSM_LOOKUP_ENABLED=false`): candidatos solo del catálogo local, sin consultas externas con ubicación.
+
+| Elemento | Estado | Evidencia y limitación |
+|---|---|---|
+| Migraciones 0003/0004 | V | activity_daily, pilates_sessions, audit_events + location_samples, known_zones, detected_stops, places, place_candidates, visits, place_corrections; upgrade/downgrade verificado. |
+| Clasificación de actividad | V | T11 (solo señal validada de 15 min marca el día), T12 (flag diario mera corroboración: restaurado no prueba nada), T13 (oficina y teletrabajo independientes, híbrido; sin cobertura -> desconocido NULL). PATCH con `expected_revision` -> 409 (T23 completo) y auditoría. |
+| Ingesta GPS | V | Tracker redirigido a `location_samples` con huella idempotente; verificado por SQL que jamás llega a `state_events`; sin coordenadas en logs ni atributos. |
+| Detección de paradas | V | T14 (tránsito no es parada; muestra única vieja no cuenta; 100 m queda pendiente de confianza baja), T15 (fragmentos fusionados; segunda visita solo con salida acreditada). Centro mediano, Haversine, cobertura y niveles de confianza. |
+| Bandeja y locales | V | T16 (candidatos similares -> pendiente, sin autoconfirmar), T17 (crear local, confirmar visita con 409 por revisión, siguiente parada lo reconoce como probable). F07: punto aproximado redondeado, duración, razones. |
+| Purga TTL | V | T24: GPS >7 días eliminado; paradas sin confirmar pierden precisión conservando fecha/duración; visitas confirmadas conservan el local. Job diario 04:30 + CLI. |
+| Con datos reales (31/12) | V/C | GPS real desde 08:13 (Recorder no conserva más histórico del tracker): 138 muestras, precisión media 45 m. 7 paradas hoy: 4 excluidas por zona casa, **3 visitas pendientes** (12:44-13:07, 14:43-16:44, 17:01-18:18, confianza media). Actividad 31/12: `remote_work=True`, `office=False`, Pilates 0 (señal de teletrabajo presente hoy; **validar contigo**). 30/12: sin señal, `False/False`. |
+
+Limitaciones de fase 3: T16 en su parte OSM (429/reintentos de proveedor externo) queda pendiente de la activación autorizada de OSM (fase 8); el `remote_work=True` de hoy requiere validación del usuario (cuenta profesional activa en el Mac); paradas históricas anteriores al 31/12 08:13 no recuperables (el Recorder del tracker no conserva más); pruebas de campo de precisión/frecuencia GPS pendientes (docs/testing.md).
+
 ## Estado de partida · 31/12/2026
 
 Leyenda: **V** probado con salida/captura aportada; **C** configurado, pendiente de validación funcional; **D** diseñado; **P** pendiente. No confundir disponibilidad de una entidad con precisión o cobertura.
