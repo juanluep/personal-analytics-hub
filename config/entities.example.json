@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "notes": "Mapa inicial de entidades reales. Verificar antes de ejecutar. No contiene coordenadas ni secretos. Estados de validación descritos en docs/status.md.",
+  "energy": {
+    "solar_power": {
+      "id": "sensor.cuartillo_inversor_potencia_activa",
+      "unit": "W"
+    },
+    "solar_total": {
+      "id": "sensor.cuartillo_inversor_rendimiento_total",
+      "unit": "kWh"
+    },
+    "solar_daily": {
+      "id": "sensor.cuartillo_inversor_rendimiento_diario",
+      "unit": "kWh"
+    },
+    "grid_import_total": {
+      "id": "sensor.salita_medidor_de_energia_consumo",
+      "unit": "kWh"
+    },
+    "grid_export_total": {
+      "id": "sensor.salita_medidor_de_energia_energia_exportada",
+      "unit": "kWh"
+    },
+    "grid_power": {
+      "id": "sensor.salita_medidor_de_energia_potencia_activa",
+      "unit": "W",
+      "sign": "positive_export"
+    },
+    "grid_power_inverted": {
+      "id": "sensor.salita_medidor_de_energia_potencia_activa_inverted",
+      "unit": "W",
+      "sign": "positive_import"
+    }
+  },
+  "solar_kiosk": {
+    "realtime_power": "sensor.azotea_superior_rosariova_np7hbvncrxwl22q9hg2pakmuqmwjypda_realtime_power",
+    "total_current_day_energy": "sensor.azotea_superior_rosariova_np7hbvncrxwl22q9hg2pakmuqmwjypda_total_current_day_energy",
+    "total_current_month_energy": "sensor.azotea_superior_rosariova_np7hbvncrxwl22q9hg2pakmuqmwjypda_total_current_month_energy",
+    "total_current_year_energy": "sensor.azotea_superior_rosariova_np7hbvncrxwl22q9hg2pakmuqmwjypda_total_current_year_energy",
+    "total_lifetime_energy": "sensor.azotea_superior_rosariova_np7hbvncrxwl22q9hg2pakmuqmwjypda_total_lifetime_energy",
+    "normalized_power": "sensor.azotea_superior_solares_potencia_solar_instantanea"
+  },
+  "climate": {
+    "juanlu": {
+      "mode": "climate.estudio_juanlu_aire_juanlu",
+      "sources": {
+        "consumo_total_de_energia": "sensor.estudio_juanlu_aire_juanlu_consumo_total_de_energia",
+        "consumo_de_energia_actual": "sensor.estudio_juanlu_aire_juanlu_consumo_de_energia_actual",
+        "potencia_en_tiempo_real": "sensor.estudio_juanlu_aire_juanlu_potencia_en_tiempo_real",
+        "potencia_del_compresor": "sensor.estudio_juanlu_aire_juanlu_potencia_del_compresor",
+        "frecuencia_del_compresor": "sensor.estudio_juanlu_aire_juanlu_frecuencia_del_compresor",
+        "frecuencia_objetivo_del_compresor": "sensor.estudio_juanlu_aire_juanlu_frecuencia_objetivo_del_compresor",
+        "corriente_del_compresor": "sensor.estudio_juanlu_aire_juanlu_corriente_del_compresor",
+        "tension_del_compresor": "sensor.estudio_juanlu_aire_juanlu_tension_del_compresor",
+        "temperatura_interior": "sensor.estudio_juanlu_aire_juanlu_temperatura_interior",
+        "temperatura_exterior": "sensor.estudio_juanlu_aire_juanlu_temperatura_exterior",
+        "temperatura_exterior_2": "sensor.estudio_juanlu_aire_juanlu_temperatura_exterior_2",
+        "temperatura_del_serpentin_interior": "sensor.estudio_juanlu_aire_juanlu_temperatura_del_serpentin_interior",
+        "temperatura_de_la_tuberia_de_descarga": "sensor.estudio_juanlu_aire_juanlu_temperatura_de_la_tuberia_de_descarga",
+        "velocidad_del_ventilador_interior": "sensor.estudio_juanlu_aire_juanlu_velocidad_del_ventilador_interior",
+        "velocidad_objetivo_del_ventilador_interior": "sensor.estudio_juanlu_aire_juanlu_velocidad_objetivo_del_ventilador_interior"
+      },
+      "on": "binary_sensor.aire_juanlu_encendido",
+      "hours_daily": "sensor.aire_juanlu_horas_diarias",
+      "energy_helpers": {
+        "diaria": "sensor.aire_juanlu_energia_diaria",
+        "mensual": "sensor.aire_juanlu_energia_mensual",
+        "anual": "sensor.aire_juanlu_energia_anual"
+      }
+    },
+    "charo": {
+      "mode": "climate.aire_charo",
+      "sources": {
+        "consumo_total_de_energia": "sensor.aire_charo_consumo_total_de_energia",
+        "consumo_de_energia_actual": "sensor.aire_charo_consumo_de_energia_actual",
+        "potencia_en_tiempo_real": "sensor.aire_charo_potencia_en_tiempo_real",
+        "potencia_del_compresor": "sensor.aire_charo_potencia_del_compresor",
+        "frecuencia_del_compresor": "sensor.aire_charo_frecuencia_del_compresor",
+        "frecuencia_objetivo_del_compresor": "sensor.aire_charo_frecuencia_objetivo_del_compresor",
+        "corriente_del_compresor": "sensor.aire_charo_corriente_del_compresor",
+        "tension_del_compresor": "sensor.aire_charo_tension_del_compresor",
+        "temperatura_interior": "sensor.aire_charo_temperatura_interior",
+        "temperatura_exterior": "sensor.aire_charo_temperatura_exterior",
+        "temperatura_exterior_2": "sensor.aire_charo_temperatura_exterior_2",
+        "temperatura_del_serpentin_interior": "sensor.aire_charo_temperatura_del_serpentin_interior",
+        "temperatura_de_la_tuberia_de_descarga": "sensor.aire_charo_temperatura_de_la_tuberia_de_descarga",
+        "velocidad_del_ventilador_interior": "sensor.aire_charo_velocidad_del_ventilador_interior",
+        "velocidad_objetivo_del_ventilador_interior": "sensor.aire_charo_velocidad_objetivo_del_ventilador_interior"
+      },
+      "on": "binary_sensor.aire_charo_encendido",
+      "hours_daily": "sensor.aire_charo_horas_diarias",
+      "energy_helpers": {
+        "diaria": "sensor.aire_charo_energia_diaria",
+        "mensual": "sensor.aire_charo_energia_mensual",
+        "anual": "sensor.aire_charo_energia_anual"
+      }
+    },
+    "comedor": {
+      "mode": "climate.comedor_aire_comedor",
+      "sources": {
+        "consumo_total_de_energia": "sensor.comedor_aire_comedor_consumo_total_de_energia",
+        "consumo_de_energia_actual": "sensor.comedor_aire_comedor_consumo_de_energia_actual",
+        "potencia_en_tiempo_real": "sensor.comedor_aire_comedor_potencia_en_tiempo_real",
+        "potencia_del_compresor": "sensor.comedor_aire_comedor_potencia_del_compresor",
+        "frecuencia_del_compresor": "sensor.comedor_aire_comedor_frecuencia_del_compresor",
+        "frecuencia_objetivo_del_compresor": "sensor.comedor_aire_comedor_frecuencia_objetivo_del_compresor",
+        "corriente_del_compresor": "sensor.comedor_aire_comedor_corriente_del_compresor",
+        "tension_del_compresor": "sensor.comedor_aire_comedor_tension_del_compresor",
+        "temperatura_interior": "sensor.comedor_aire_comedor_temperatura_interior",
+        "temperatura_exterior": "sensor.comedor_aire_comedor_temperatura_exterior",
+        "temperatura_exterior_2": "sensor.comedor_aire_comedor_temperatura_exterior_2",
+        "temperatura_del_serpentin_interior": "sensor.comedor_aire_comedor_temperatura_del_serpentin_interior",
+        "temperatura_de_la_tuberia_de_descarga": "sensor.comedor_aire_comedor_temperatura_de_la_tuberia_de_descarga",
+        "velocidad_del_ventilador_interior": "sensor.comedor_aire_comedor_velocidad_del_ventilador_interior",
+        "velocidad_objetivo_del_ventilador_interior": "sensor.comedor_aire_comedor_velocidad_objetivo_del_ventilador_interior"
+      },
+      "on": "binary_sensor.aire_comedor_encendido",
+      "hours_daily": "sensor.aire_comedor_horas_diarias",
+      "energy_helpers": {
+        "diaria": "sensor.aire_comedor_energia_diaria",
+        "mensual": "sensor.aire_comedor_energia_mensual",
+        "anual": "sensor.aire_comedor_energia_anual"
+      }
+    },
+    "dormitorio": {
+      "mode": "climate.dormitorio_aire_dormitorio",
+      "sources": {
+        "consumo_total_de_energia": "sensor.dormitorio_aire_dormitorio_consumo_total_de_energia",
+        "consumo_de_energia_actual": "sensor.dormitorio_aire_dormitorio_consumo_de_energia_actual",
+        "potencia_en_tiempo_real": "sensor.dormitorio_aire_dormitorio_potencia_en_tiempo_real",
+        "potencia_del_compresor": "sensor.dormitorio_aire_dormitorio_potencia_del_compresor",
+        "frecuencia_del_compresor": "sensor.dormitorio_aire_dormitorio_frecuencia_del_compresor",
+        "frecuencia_objetivo_del_compresor": "sensor.dormitorio_aire_dormitorio_frecuencia_objetivo_del_compresor",
+        "corriente_del_compresor": "sensor.dormitorio_aire_dormitorio_corriente_del_compresor",
+        "tension_del_compresor": "sensor.dormitorio_aire_dormitorio_tension_del_compresor",
+        "temperatura_interior": "sensor.dormitorio_aire_dormitorio_temperatura_interior",
+        "temperatura_exterior": "sensor.dormitorio_aire_dormitorio_temperatura_exterior",
+        "temperatura_exterior_2": "sensor.dormitorio_aire_dormitorio_temperatura_exterior_2",
+        "temperatura_del_serpentin_interior": "sensor.dormitorio_aire_dormitorio_temperatura_del_serpentin_interior",
+        "temperatura_de_la_tuberia_de_descarga": "sensor.dormitorio_aire_dormitorio_temperatura_de_la_tuberia_de_descarga",
+        "velocidad_del_ventilador_interior": "sensor.dormitorio_aire_dormitorio_velocidad_del_ventilador_interior",
+        "velocidad_objetivo_del_ventilador_interior": "sensor.dormitorio_aire_dormitorio_velocidad_objetivo_del_ventilador_interior"
+      },
+      "on": "binary_sensor.aire_dormitorio_encendido",
+      "hours_daily": "sensor.aire_dormitorio_horas_diarias",
+      "energy_helpers": {
+        "diaria": "sensor.aire_dormitorio_energia_diaria",
+        "mensual": "sensor.aire_dormitorio_energia_mensual",
+        "anual": "sensor.aire_dormitorio_energia_anual"
+      }
+    }
+  },
+  "water_heaters": {
+    "azotea": {
+      "energy": "sensor.azotea_inferior_termo_azotea_energia_total",
+      "power": "sensor.azotea_inferior_termo_azotea_potencia",
+      "switch_read_only": "switch.azotea_inferior_termo_azotea_enchufe",
+      "validation": "configured"
+    },
+    "patio": {
+      "energy": "sensor.termo_patio_energia_total",
+      "power": "sensor.termo_patio_potencia",
+      "switch_read_only": "switch.termo_patio_enchufe",
+      "validation": "pending"
+    }
+  },
+  "personal": {
+    "tracker": "device_tracker.pixel_9_pro_xl",
+    "person": "person.juan_luis_estevez_prieto",
+    "zones": {
+      "home": {
+        "id": "zone.home",
+        "radius_m": 100
+      },
+      "office": {
+        "id": "zone.trabajo",
+        "radius_m": 100
+      },
+      "pilates": {
+        "id": "zone.pilates",
+        "radius_m": 50
+      }
+    },
+    "home": "binary_sensor.juanlu_en_casa",
+    "office": "binary_sensor.juanlu_en_oficina",
+    "pilates": "binary_sensor.juanlu_en_pilates",
+    "away": "binary_sensor.juanlu_fuera_de_casa",
+    "home_daily_hours": "sensor.juanlu_horas_casa_diarias",
+    "pilates_daily_hours": "sensor.juanlu_horas_pilates_diarias",
+    "professional_mac": "binary_sensor.mac_usuario_profesional",
+    "remote_work_now": "binary_sensor.juanlu_teletrabajando",
+    "remote_work_today": "input_boolean.juanlu_teletrabajo_hoy"
+  },
+  "domestic_temperature": [
+    "sensor.temperatura_media_de_la_casa",
+    "sensor.la_casa_temperatura",
+    "sensor.termometro_azotea_temperatura",
+    "sensor.termometro_dormitorio_temperatura",
+    "sensor.termometro_salon_cocina_temperatura"
+  ],
+  "climate_aggregate": "sensor.energia_climatizacion_total",
+  "energy_helpers": {
+    "existing": [
+      "sensor.potencia_consumo_vivienda",
+      "sensor.potencia_importada_red",
+      "sensor.potencia_exportada_red",
+      "sensor.potencia_solar_autoconsumida",
+      "sensor.excedente_solar_disponible",
+      "sensor.energia_total_vivienda",
+      "sensor.energia_solar_autoconsumida_total",
+      "sensor.energia_importada_diaria",
+      "sensor.energia_exportada_diaria",
+      "sensor.energia_producida_diaria"
+    ],
+    "verify_created": [
+      "sensor.energia_consumo_vivienda_diario",
+      "sensor.energia_solar_autoconsumida_diaria",
+      "sensor.porcentaje_autoconsumo_diario",
+      "sensor.porcentaje_autosuficiencia_diaria",
+      "sensor.energia_importada_mensual",
+      "sensor.energia_importada_anual",
+      "sensor.energia_exportada_mensual",
+      "sensor.energia_exportada_anual",
+      "sensor.energia_producida_mensual",
+      "sensor.energia_producida_anual"
+    ]
+  }
+}

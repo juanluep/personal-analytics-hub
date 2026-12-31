@@ -1,0 +1,55 @@
+# Personal Analytics Hub (PAH)
+
+Proyecto personal de Juanlu Estévez. Especificación inicial v0.1 · 31/12/2026.
+
+PAH centraliza datos de Home Assistant, actividad personal, energía y meteorología de Sevilla para consultar un dashboard privado y recibir resúmenes diarios y semanales en castellano de España. El objetivo es registrar hábitos y tendencias, no controlar la productividad laboral.
+
+**Estado:** paquete de arranque documental, no una aplicación ejecutable. La infraestructura de base y varias integraciones de Home Assistant ya existen. El software se desarrollará con OpenCode, usando cuentas personales. No se utilizarán Codex, credenciales ni repositorios de trabajo.
+
+## Indicadores esenciales
+1. Clasificación diaria: oficina, teletrabajo, ambos, ninguno observado o desconocido.
+2. Asistencia a Pilates y número de sesiones.
+3. Visitas a bares, restaurantes y cafeterías, incluidas las dudosas para revisión.
+4. Si se ha encendido el aire acondicionado, tiempo encendido por equipo y consumo.
+5. Producción fotovoltaica, consumo de la vivienda y balance con la red.
+6. Temperatura media diaria de Sevilla, con fuente y método identificados.
+
+## Cómo empezar en el Mac personal
+1. Descomprimir este ZIP en una carpeta de proyectos propia y entrar en `personal-analytics-hub`.
+2. Revisar `AGENTS.md`, `docs/roadmap.md` y `docs/status.md`.
+3. Inicializar Git y crear un repositorio **privado** en la cuenta personal, no en la organización profesional.
+
+~~~
+git init -b main
+git add .
+git commit -m "docs: especificacion inicial de PAH"
+~~~
+
+4. Instalar o abrir OpenCode desde la cuenta personal (documentación: https://opencode.ai/docs/). Verificar `opencode --version`; si no está instalado, seguir la instalación oficial. Configurar el proveedor de IA personal elegido dentro de OpenCode. No incorporar claves al repositorio.
+5. Ejecutar `opencode` en la raíz y pegar la petición de `docs/opencode-start.md`. El primer trabajo será construir una base mínima con pruebas, no desplegar en producción.
+6. Cuando exista código, preparar el entorno local con PostgreSQL aislado, copiar `.env.example` a `.env`, configurar secretos localmente y ejecutar los comandos que documente el propio proyecto. No apuntar las pruebas al PostgreSQL de Odoo.
+
+## Documentación
+| Documento | Contenido |
+|---|---|
+| [AGENTS.md](AGENTS.md) | Reglas permanentes de desarrollo |
+| [Estado](docs/status.md) | Qué está probado y qué falta |
+| [Funcional](docs/functional.md) | Requisitos y criterios de aceptación |
+| [Arquitectura](docs/architecture.md) | Servicios, adquisición y procesamiento |
+| [Datos](docs/database.md) | Modelo de datos y migraciones |
+| [API](docs/api.md) | Contrato REST propuesto |
+| [Home Assistant](docs/home-assistant.md) | Inventario, conectividad y calidad |
+| [Energía](docs/energy.md) | Cálculos, fuentes y contingencias |
+| [Climatización](docs/climatization.md) | Estados, tiempo y consumo |
+| [Actividad personal](docs/personal-activity.md) | Oficina, teletrabajo, Pilates |
+| [OSM](docs/openstreetmap.md) | Visitas, correcciones y contribuciones |
+| [Meteorología](docs/weather.md) | Open-Meteo y observaciones AEMET |
+| [Dashboard](docs/dashboard.md) | UI, PWA e informes |
+| [Seguridad](docs/security.md) | Privacidad, credenciales y aislamiento |
+| [Despliegue](docs/deployment.md) | VPS, Docker y operación |
+| [Pruebas](docs/testing.md) | Casos y validación |
+| [Roadmap](docs/roadmap.md) | Fases ejecutables |
+| [Inicio OpenCode](docs/opencode-start.md) | Prompt de arranque |
+| [Referencias](docs/references.md) | Documentación de proveedores |
+
+El archivo `config/entities.example.json` contiene un mapa de entidades reales sin credenciales ni coordenadas personales. Los identificadores y la topología privada se tratan como información personal; mantener el repositorio privado.

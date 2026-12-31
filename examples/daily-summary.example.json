@@ -1,0 +1,11 @@
+{
+  "example": true,
+  "date": "2027-01-02",
+  "timezone": "Europe/Madrid",
+  "activity": {"office": false, "remote_work": true, "pilates": true, "pilates_sessions": 1, "quality": "estimated"},
+  "visits": {"confirmed": 2, "pending": 1, "unique_places": 2},
+  "climate": {"equipment_hours": 7.5, "any_on_hours": 5.5, "energy_kwh": 4.8, "compressor_hours": null},
+  "energy": {"production_kwh": 12.8, "import_kwh": 5.2, "export_kwh": 3.2, "home_kwh": 14.8, "self_consumed_kwh": 9.6, "self_consumption_pct": 75.0, "self_sufficiency_pct": 64.86},
+  "weather": {"mean_c": 13.8, "source": "synthetic_reanalysis_example", "quality": "estimated"},
+  "warnings": ["Ejemplo sintético, no datos personales reales", "Tiempo de compresor no validado"]
+}
