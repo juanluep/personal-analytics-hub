@@ -118,4 +118,7 @@ def test_energy_roles_follow_unit_and_key():
     assert specs[raw["energy"]["solar_power"]["id"]].role == "power"
     assert specs[raw["energy"]["solar_daily"]["id"]].role == "energy_daily"
     assert specs[raw["energy"]["grid_export_total"]["id"]].role == "energy_total"
-    assert specs[raw["climate_aggregate"]].role == "energy_total"
+    # Los agregados recalculados por HA son series derivadas, no contadores
+    assert specs[raw["climate_aggregate"]].role == "energy_derived"
+    assert specs["sensor.energia_total_vivienda"].role == "energy_derived"
+    assert specs["sensor.energia_solar_autoconsumida_total"].role == "energy_derived"

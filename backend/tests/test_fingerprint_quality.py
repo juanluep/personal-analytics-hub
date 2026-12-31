@@ -72,6 +72,13 @@ def test_daily_counter_reset_is_not_an_error():
     assert flags == ["observed"]
 
 
+def test_derived_series_may_decrease_without_reset_flag():
+    # Hallazgo de la ingesta real: las plantillas de HA (p. ej.
+    # energia_total_vivienda) se recalculan y pueden bajar sin ser un reinicio
+    flags = evaluate_quality("13142.93", "energy_derived", Decimal("13144.86"))
+    assert flags == ["observed"]
+
+
 def test_non_numeric_roles_never_flagged_as_reset():
     flags = evaluate_quality("cool", "hvac_state", Decimal("350"))
     assert flags == ["observed"]

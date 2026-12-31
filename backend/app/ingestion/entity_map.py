@@ -65,7 +65,21 @@ def _energy_role(key: str, unit: str) -> tuple[str, str]:
     return "energy_total", "kWh"
 
 
+# Sensores calculados por HA (plantillas del paquete energia_hogar): su valor
+# puede disminuir legítimamente al recalcular; no son contadores físicos y no
+# se marcan como reinicio (hallazgo de la ingesta real del 31/12/2026).
+DERIVED_TEMPLATE_IDS = frozenset(
+    {
+        "sensor.energia_total_vivienda",
+        "sensor.energia_solar_autoconsumida_total",
+        "sensor.energia_climatizacion_total",
+    }
+)
+
+
 def _helper_role(entity_id: str) -> tuple[str, str | None]:
+    if entity_id in DERIVED_TEMPLATE_IDS:
+        return "energy_derived", "kWh"
     lowered = entity_id.lower()
     if "potencia" in lowered or "excedente" in lowered:
         return "power", "W"
@@ -183,13 +197,13 @@ def _build_specs(data: dict, *, kiosk_enabled: bool) -> list[EntitySpec]:
             )
         )
 
-    # Agregado de climatización
+    # Agregado de climatización: suma recalculada de contadores por equipo
     aggregate_id = data.get("climate_aggregate")
     if aggregate_id:
         specs.append(
             EntitySpec(
                 aggregate_id,
-                "energy_total",
+                "energy_derived",
                 "kWh",
                 _kind_of(aggregate_id),
                 "climate_aggregate",

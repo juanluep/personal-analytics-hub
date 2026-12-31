@@ -15,7 +15,21 @@ Código nuevo en rama local `feature/foundation` (sin push). Todo probado en el 
 | Frontend | V | Vite 8.4.5, React 19.3.1, TypeScript 7.1.2, Tailwind 4.3.5, vitest 5.1.2, oxlint; lint/typecheck/test/build en verde; solo portada sin datos personales. Puerto 3000 (coincide con APP_BASE_URL). |
 | Ruff | V | `ruff check .` y `ruff format --check .` sin errores (ruff 0.17.8). |
 
-Limitaciones explícitas de fase 1: sin ingesta real todavía (no hay datos); `location_samples` y tablas de fases 2+ no creadas a propósito; PostgreSQL de desarrollo es desechable y no refleja retención real de HA; no se ha medido consumo de memoria del worker con carga real.
+Limitaciones explícitas de fase 1 tras la prueba real: los 30.014 eventos ingestados viven en la BD desechable del Mac (se pierden al recrear); `location_samples` y tablas de fases 2+ no creadas a propósito; no se ha medido consumo de memoria del worker con carga continua; retención real del Recorder sin verificar más allá de 2 días.
+
+### Prueba autorizada de solo lectura contra HA real · 31/12/2026 (~12:30–13:00 local)
+
+Desde el Mac por LAN (HA_URL local documentada; token largo en `.env` chmod 600, nunca en repo ni chat). Script reutilizable: `backend/scripts/ha_readonly_smoke.py`. Sin escrituras en HA.
+
+| Comprobación | Resultado |
+|---|---|
+| GET /api/ | 200 «API running.» con el token definitivo (el primero pegado era de otro servicio y daba 401). |
+| Allowlist | 113/113 entidades presentes en `/api/states`. Mediodía soleado coherente: solar 1755 W, rendimiento total 21393,8 kWh, medidor 1543 W (exportación), importación total 8028,29 kWh, aire Charo off, termo azotea 2024,1 W, casa 15,72 °C. |
+| Histórico 2 días (end_time, ventanas 24 h) | Ventana 29/12 sin datos para las 3 entidades Huawei probadas; ventana 30–31/12 correcta (309/496/133 estados). El histórico local parece empezar el 30/12 ~19:00 UTC: pendiente confirmar si coincide con la activación de la integración local (antes solo Kiosk). |
+| Ingesta en BD desechable | Sondeo: 113 insertados, 791 excluidos del allowlist (personal incluida: 0 coordenadas y 0 eventos personales en BD, verificado por SQL). Backfill 2 días: 29.901 insertados, 0 duplicados, 38 pares entidad-ventana sin datos. Total 30.014 eventos. |
+| Calidad en BD | unavailable/unknown persistidos tal cual (184, marcados missing/invalid, sin falsos ceros). Hallazgo: 238 counter_reset iniciales, de los que 236 eran sensores de plantilla recalculados por HA (`energia_total_vivienda`, `energia_solar_autoconsumida_total`) que bajan legítimamente → rol corregido a `energy_derived` con prueba nueva; termo azotea con 2 reinicios reales correctamente señalados. |
+
+**Fase 1 queda entregada en código y validada contra HA real de solo lectura.** La captura continua (worker) queda pendiente de decisión: dónde ejecutarla (Mac de desarrollo o VPS tras fase 7) y con qué alcance.
 
 ## Estado de partida · 31/12/2026
 
@@ -42,7 +56,7 @@ Leyenda: **V** probado con salida/captura aportada; **C** configurado, pendiente
 | Git, DNS, SMTP, IA | P | Confirmar repositorio privado personal, dominio PAH, acceso seguro, remitente/destinatario, proveedor/modelo de IA y presupuesto. |
 
 ## Acciones abiertas prioritarias
-- **Fase 1**: autorizar y ejecutar la única prueba de conectividad de solo lectura contra HA real (GET /api/ y histórico de unos días) para cerrar la entrega de fase 1; después valorar arrancar el worker de captura para no perder registros.
+- **Fase 1 cerrada**: prueba de solo lectura contra HA real completada (ver arriba). Siguiente decisión: arrancar captura continua (worker en Mac o esperar al VPS de fase 7) para no perder registros; el histórico local Huawei parece empezar el 30/12 ~19:00 UTC, confirmar causa.
 - Confirmar 24–48 h de estabilidad Huawei y los contadores de energía/climatización al cruzar el cambio de día/año.
 - Validar teletrabajo con 15 minutos continuos, cambio de usuario, pérdida de señal, reinicio y medianoche.
 - Medir frecuencia/precisión GPS fuera de casa, sin compartir coordenadas en chat.
