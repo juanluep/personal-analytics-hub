@@ -219,6 +219,7 @@ async def test_backfill_dst_25h_day_no_double_count(catalog):
 async def test_backfill_error_recorded_sanitized_and_cursor_kept(catalog):
     """T03: fallo de fuente -> run en error, mensaje saneado, cursor sin avanzar."""
     db = catalog.db
+    source_id = catalog.source.id  # antes de cualquier rollback (expira objetos)
     good: dict = {}
     hourly_energy_series(
         good, ENERGY_ENTITY, datetime(2026, 12, 23, tzinfo=UTC), datetime(2026, 12, 24, tzinfo=UTC)
@@ -227,14 +228,14 @@ async def test_backfill_error_recorded_sanitized_and_cursor_kept(catalog):
     await run_backfill(
         rest_good,
         db,
-        catalog.source.id,
+        source_id,
         catalog.specs,
         start_utc=datetime(2026, 12, 23, tzinfo=UTC),
         end_utc=datetime(2026, 12, 25, tzinfo=UTC),
         chunk_hours=24,
         entity_pks=catalog.pks,
     )
-    cursor_before = await get_cursor(db, catalog.source.id, BACKFILL_STREAM)
+    cursor_before = await get_cursor(db, source_id, BACKFILL_STREAM)
     assert cursor_before is not None and cursor_before.last_event_at is not None
 
     rest_bad = make_rest({}, scenario="rate_limited")
@@ -243,7 +244,7 @@ async def test_backfill_error_recorded_sanitized_and_cursor_kept(catalog):
         await run_backfill(
             rest_bad,
             db,
-            catalog.source.id,
+            source_id,
             catalog.specs,
             start_utc=datetime(2026, 12, 23, tzinfo=UTC),
             end_utc=datetime(2026, 12, 26, tzinfo=UTC),
@@ -262,7 +263,7 @@ async def test_backfill_error_recorded_sanitized_and_cursor_kept(catalog):
     assert "test-token" not in failed.sanitized_error
     assert "ha.test.invalid" not in failed.sanitized_error
 
-    cursor_after = await get_cursor(db, catalog.source.id, BACKFILL_STREAM)
+    cursor_after = await get_cursor(db, source_id, BACKFILL_STREAM)
     assert cursor_after.last_event_at == cursor_before.last_event_at
 
 

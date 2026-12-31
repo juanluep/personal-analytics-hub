@@ -303,21 +303,31 @@ def _build_specs(data: dict, *, kiosk_enabled: bool) -> list[EntitySpec]:
     return specs
 
 
+def load_raw_map(path: str | Path) -> dict:
+    """Carga el JSON crudo del mapa con resolución de ruta y validación."""
+    map_path = _resolve_map_path(path)
+    with map_path.open(encoding="utf-8") as handle:
+        data = json.load(handle)
+    if data.get("version") != 1:
+        raise ValueError(f"Versión de mapa no soportada en {map_path}")
+    return data
+
+
+def _resolve_map_path(path: str | Path) -> Path:
+    map_path = Path(path)
+    if not map_path.is_absolute():
+        for candidate in (map_path, Path("..") / map_path, Path.cwd().parent / map_path):
+            if candidate.exists():
+                return candidate
+    return map_path
+
+
 def load_entity_map(path: str | Path, *, kiosk_enabled: bool = False) -> list[EntitySpec]:
     """Carga el mapa declarativo y devuelve las especificaciones de fase 1.
 
     El fichero debe existir y ser válido; no se inventan entidades.
     """
-    map_path = Path(path)
-    if not map_path.is_absolute():
-        for candidate in (map_path, Path("..") / map_path, Path.cwd().parent / map_path):
-            if candidate.exists():
-                map_path = candidate
-                break
-    with map_path.open(encoding="utf-8") as handle:
-        data = json.load(handle)
-    if data.get("version") != 1:
-        raise ValueError(f"Versión de mapa no soportada en {map_path}")
+    data = load_raw_map(path)
     specs = _build_specs(data, kiosk_enabled=kiosk_enabled)
     seen: set[str] = set()
     for spec in specs:

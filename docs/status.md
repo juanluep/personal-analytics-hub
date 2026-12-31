@@ -31,6 +31,29 @@ Desde el Mac por LAN (HA_URL local documentada; token largo en `.env` chmod 600,
 
 **Fase 1 queda entregada en código y validada contra HA real de solo lectura.** La captura continua (worker) queda pendiente de decisión: dónde ejecutarla (Mac de desarrollo o VPS tras fase 7) y con qué alcance.
 
+## Evidencia fase 2 (energía y climatización) · 31/12/2026
+
+Código en la misma rama `feature/foundation` (commits locales, sin push). Migración 0002 verificada `upgrade`/`downgrade` en PostgreSQL desechable.
+
+| Elemento | Estado | Evidencia y limitación |
+|---|---|---|
+| Cálculos puros energía | V | T05 (S=0, R=-1421 -> import 1421, hogar 1421), T06 (P=12.8, I=5.2, X=3.2 -> C=14.8, A=9.6, 75 %, 64.86 %), T07 (reinicio sin delta gigante, cola sin datos no atribuida, NULL≠0), T08 (una sola producción por período, preferencia local, nunca suma). |
+| Cálculos puros clima | V | T09 (horas-equipo vs unión de la casa; unavailable≠off, hueco sin inflar), T10 (compresor NULL siempre en fase 2, Hz>0 con W=0 no prueba). |
+| Migración 0002 | V | energy_daily / climate_daily / climate_intervals creadas y revertidas en BD desechable; reconsolidación idempotente probada (upsert sin duplicados). |
+| Consolidación | V | Job 00:30 Europe/Madrid en worker + CLI `consolidate --date`; contraste con helpers HA como métricas `helper_*` con fuente `ha_helper`, sin mezclar. |
+| API | V | GET /api/v1/energy y /api/v1/climate autenticados; días sin datos listados como ausentes (value null, quality missing), nunca como cero; rango máximo 400 días. |
+| Consolidación con datos reales | V/C | 30/12: cobertura 0.15 (captura empezó de tarde) -> import 2.92 kWh, producción 0, autoconsumo % NULL (P=0), todo marcado partial. 31/12 parcial (cov 0.74): producción 9.47 kWh, export 6.40, import 7.25, consumo 10.32, autoconsumo 32.42 %, autosuficiencia 29.75 %. Signos coherentes con medidor (exportación positiva); validación física formal con el usuario pendiente. |
+
+### Incidente del 31/12 y correcciones derivadas (V)
+
+Las pruebas de integración limpiaban la BD compartida con el worker real: perdieron el catálogo y las capturas del día (todo recuperable de HA). Correcciones aplicadas y probadas:
+- **BD de pruebas aislada** (`personal_analytics_test`): la suite la crea y migra automáticamente; jamás toca la BD de captura. Verificado: la BD de captura conserva sus filas tras `pytest`.
+- **Rollback obligatorio en rutas de error** del listener WS, sondeo y backfill: sin él la sesión quedaba en transacción abortada y fallaba en bucle (`InFailedSqlTransaction`).
+- **Run fallido re-registrado tras rollback** (fila de error explícita, T03) y **re-sincronización de catálogo** del worker ante claves huérfanas (FK).
+- Recuperación real: backfill repuso 80.733 eventos desde HA tras reiniciar el worker; captura continua y consolidación funcionando de nuevo.
+
+Limitaciones de fase 2: compresor efectivo NULL hasta validación física; helpers `ha_helper` solo comparativos (sus contadores nacieron con la ingesta, sin histórico previo); la consolidación de 31/12 es parcial hasta el cierre del día; aún sin fase de informes ni UI de energía (fases 5-6).
+
 ## Estado de partida · 31/12/2026
 
 Leyenda: **V** probado con salida/captura aportada; **C** configurado, pendiente de validación funcional; **D** diseñado; **P** pendiente. No confundir disponibilidad de una entidad con precisión o cobertura.
@@ -56,7 +79,7 @@ Leyenda: **V** probado con salida/captura aportada; **C** configurado, pendiente
 | Git, DNS, SMTP, IA | P | Confirmar repositorio privado personal, dominio PAH, acceso seguro, remitente/destinatario, proveedor/modelo de IA y presupuesto. |
 
 ## Acciones abiertas prioritarias
-- **Fase 1 cerrada**: prueba de solo lectura contra HA real completada (ver arriba). Siguiente decisión: arrancar captura continua (worker en Mac o esperar al VPS de fase 7) para no perder registros; el histórico local Huawei parece empezar el 30/12 ~19:00 UTC, confirmar causa.
+- **Fases 1-2 cerradas** en código con pruebas y validación contra HA real de solo lectura; captura continua activa en el Mac (worker con backfill 6 h y consolidación 00:30). Siguiente decisión: dónde vive la captura definitiva (VPS fase 7) y validación física formal de energía/clima con el usuario (día soleado: signos ya coherentes).
 - Confirmar 24–48 h de estabilidad Huawei y los contadores de energía/climatización al cruzar el cambio de día/año.
 - Validar teletrabajo con 15 minutos continuos, cambio de usuario, pérdida de señal, reinicio y medianoche.
 - Medir frecuencia/precisión GPS fuera de casa, sin compartir coordenadas en chat.

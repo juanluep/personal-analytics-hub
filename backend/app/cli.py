@@ -81,6 +81,50 @@ async def command_run_worker(settings: Settings) -> int:
     return 0
 
 
+async def command_consolidate(settings: Settings, day_iso: str | None) -> int:
+    """Consolida un día (por defecto el anterior) en la BD configurada."""
+    from datetime import UTC, datetime
+    from zoneinfo import ZoneInfo
+
+    from app.analytics.consolidate import DayConsolidator, yesterday_local
+    from app.analytics.keys import load_analytics_keys
+    from app.core.db import build_db_engine, build_session_factory
+    from app.ingestion.entity_map import load_entity_map
+    from app.repositories.catalog import (
+        HOME_ASSISTANT_KEY,
+        ensure_data_source,
+        ensure_entities,
+        entity_pks_by_id,
+    )
+
+    tz = ZoneInfo(settings.app_timezone)
+    if day_iso:
+        from datetime import date as date_type
+
+        try:
+            day = date_type.fromisoformat(day_iso)
+        except ValueError:
+            print(f"Fecha inválida: {day_iso!r} (se espera YYYY-MM-DD)", file=sys.stderr)
+            return 2
+    else:
+        day = yesterday_local(datetime.now(UTC), tz)
+
+    specs = load_entity_map(settings.ha_entity_map, kiosk_enabled=settings.ha_kiosk_enabled)
+    keys = load_analytics_keys(settings.ha_entity_map)
+    engine = build_db_engine(settings)
+    factory = build_session_factory(engine)
+    async with factory() as db:
+        source = await ensure_data_source(db, key=HOME_ASSISTANT_KEY, kind="home_assistant")
+        await ensure_entities(db, source.id, specs)
+        await db.commit()
+        pks = await entity_pks_by_id(db, source.id)
+        consolidator = DayConsolidator(db, pks, keys, tz, kiosk_enabled=settings.ha_kiosk_enabled)
+        counts = await consolidator.consolidate_day(day)
+    await engine.dispose()
+    print(f"Día {day.isoformat()} consolidado: {counts}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pah", description="Herramientas de PAH")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -90,6 +134,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("sync-entities", help="Sincroniza el mapa declarativo con la BD")
     subparsers.add_parser("run-worker", help="Arranca el worker de adquisición")
+    consolidate = subparsers.add_parser("consolidate", help="Consolida un día (analítica fase 2)")
+    consolidate.add_argument("--date", default=None, help="YYYY-MM-DD; por defecto ayer")
     return parser
 
 
@@ -103,6 +149,8 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(command_sync_entities(settings))
     if args.command == "run-worker":
         return asyncio.run(command_run_worker(settings))
+    if args.command == "consolidate":
+        return asyncio.run(command_consolidate(settings, args.date))
     return 1
 
 

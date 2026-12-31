@@ -1,4 +1,4 @@
-"""Dependencias: sesión de BD, sesión de usuario y validación CSRF."""
+"""Dependencias: sesión de BD, ajustes, sesión de usuario y validación CSRF."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.exceptions import ApiError
+from app.core.config import Settings
 from app.models import UserSession
 
 SESSION_COOKIE = "pah_session"
@@ -21,6 +22,11 @@ async def get_db(request: Request) -> AsyncSession:
     factory = request.app.state.session_factory
     async with factory() as session:
         yield session
+
+
+async def get_settings_dep(request: Request) -> Settings:
+    """Ajustes de la aplicación."""
+    return request.app.state.settings
 
 
 async def get_user_session(

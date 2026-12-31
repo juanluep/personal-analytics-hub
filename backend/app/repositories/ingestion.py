@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
@@ -9,6 +10,55 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import CollectionCursor, StateEvent
+
+
+@dataclass(slots=True)
+class WindowEvents:
+    """Eventos de una entidad alrededor de una ventana semiabierta."""
+
+    before: StateEvent | None
+    inside: list[StateEvent]
+    after: StateEvent | None
+
+
+async def get_events_window(
+    db: AsyncSession, entity_pk: int, start: datetime, end: datetime
+) -> WindowEvents:
+    """Lectura anterior, eventos en [start, end) y lectura posterior.
+
+    La anterior y la posterior delimitan los deltas por día (docs/energy.md);
+    sin ellas, la cobertura del día es parcial.
+    """
+    before = (
+        await db.execute(
+            select(StateEvent)
+            .where(StateEvent.entity_id == entity_pk, StateEvent.occurred_at < start)
+            .order_by(StateEvent.occurred_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    inside = list(
+        (
+            await db.execute(
+                select(StateEvent)
+                .where(
+                    StateEvent.entity_id == entity_pk,
+                    StateEvent.occurred_at >= start,
+                    StateEvent.occurred_at < end,
+                )
+                .order_by(StateEvent.occurred_at.asc())
+            )
+        ).scalars()
+    )
+    after = (
+        await db.execute(
+            select(StateEvent)
+            .where(StateEvent.entity_id == entity_pk, StateEvent.occurred_at >= end)
+            .order_by(StateEvent.occurred_at.asc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    return WindowEvents(before=before, inside=inside, after=after)
 
 
 async def insert_state_event(db: AsyncSession, event: StateEvent) -> bool:

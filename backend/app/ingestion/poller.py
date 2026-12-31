@@ -51,10 +51,14 @@ async def poll_once(
         await db.commit()
         return counts
     except HaConnectorError as exc:
+        # rollback obligatorio: sin él la sesión quedaría abortada y los
+        # ciclos siguientes fallarían en bucle (InFailedSqlTransaction)
+        await db.rollback()
         _fail(run, sanitize_error(exc))
         await db.commit()
         raise
     except Exception as exc:
+        await db.rollback()
         _fail(run, sanitize_error(exc))
         await db.commit()
         raise

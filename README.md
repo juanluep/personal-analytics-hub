@@ -41,9 +41,12 @@ docker compose -f compose.dev.yaml up -d
 uv run alembic upgrade head                 # migración 0001 (reversible)
 uv run python -m app.cli create-admin --username juanlu
 uv run python -m app.cli sync-entities       # catálogo desde config/entities.example.json
-uv run pytest                                # pruebas unitarias + integración (BD desechable)
+uv run pytest                                # pruebas unitarias + integración (BD de pruebas aislada)
 uv run ruff check . && uv run ruff format --check .
-uv run uvicorn app.main:app --port 8901      # API local (health, auth, sources)
+uv run uvicorn app.main:app --port 8901      # API local (health, auth, sources, energy, climate)
+
+# Analítica diaria (fase 2): worker a las 00:30 Europe/Madrid o manual
+uv run python -m app.cli consolidate --date 2026-12-30
 
 # Frontend (desde frontend/)
 npm run lint && npm run typecheck && npm run test && npm run build
@@ -51,6 +54,7 @@ npm run dev                                   # dev server en puerto 3000
 ~~~
 
 Notas:
+- Las pruebas de integración usan su propia base (`personal_analytics_test`, creada automáticamente): nunca tocan la BD de captura del worker.
 - El conector de HA se prueba contra un mock sintético; con `HA_URL`/`HA_TOKEN` vacíos el worker arranca en modo pasivo y no hace llamadas externas.
 - La sección `personal` (GPS/zonas) está excluida del allowlist de ingesta; Kiosk está desactivado por defecto (`HA_KIOSK_ENABLED=false`).
 - Sin autorización explícita no se contacta HA real ni se ejecuta nada en el VPS.

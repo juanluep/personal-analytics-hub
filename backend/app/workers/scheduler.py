@@ -13,10 +13,13 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.analytics.consolidate import DayConsolidator, yesterday_local
+from app.analytics.keys import AnalyticsKeys, load_analytics_keys
 from app.connectors.home_assistant.client_rest import HaRestClient
 from app.connectors.home_assistant.client_ws import HaWebSocketClient
 from app.core.config import Settings
@@ -37,6 +40,7 @@ logger = logging.getLogger("pah.worker")
 
 WORKER_LOCK_KEY = 42123  # clave fija del advisory lock de PAH
 BACKFILL_INTERVAL_HOURS = 6
+CONSOLIDATION_CRON = {"hour": 0, "minute": 30}  # Europe/Madrid (docs/architecture.md)
 
 
 def ws_url_from(base_url: str) -> str:
@@ -61,6 +65,8 @@ class IngestionContext:
         self.specs_by_entity = {spec.entity_id: spec for spec in self.specs if spec.enabled}
         self.source_id: int | None = None
         self.entity_pks: dict[str, int] = {}
+        self.tz = ZoneInfo(settings.app_timezone)
+        self.analytics_keys: AnalyticsKeys = load_analytics_keys(settings.ha_entity_map)
         # Sin HA_URL el worker arranca en modo pasivo (desarrollo): catálogo
         # sincronizado, pero sin jobs de adquisición ni llamadas externas.
         self.rest: HaRestClient | None = (
@@ -105,6 +111,17 @@ class IngestionContext:
                     type(exc).__name__,
                     extra={"job_key": "ha_poll", "status": "error"},
                 )
+                if self._looks_like_stale_catalog(exc):
+                    # El catálogo cambió (p. ej. BD recreada): re-sincronizar
+                    # en lugar de fallar en bucle con claves huérfanas
+                    # (lección del incidente del 31/12/2026).
+                    await self.sync_catalog()
+
+    @staticmethod
+    def _looks_like_stale_catalog(exc: Exception) -> bool:
+        """Detecta violaciones de FK del catálogo en el mensaje de error."""
+        message = str(exc).lower()
+        return "foreign key" in message or "not present in table" in message
 
     async def backfill_job(self) -> None:
         if self.rest is None:
@@ -136,6 +153,33 @@ class IngestionContext:
                     "Backfill fallido: %s",
                     type(exc).__name__,
                     extra={"job_key": "ha_backfill", "status": "error"},
+                )
+
+    async def consolidation_job(self) -> None:
+        """Consolida el día local anterior a las 00:30 (Europe/Madrid)."""
+        day = yesterday_local(datetime.now(UTC), self.tz)
+        async with self.factory() as db:
+            try:
+                consolidator = DayConsolidator(
+                    db,
+                    self.entity_pks,
+                    self.analytics_keys,
+                    self.tz,
+                    kiosk_enabled=self.settings.ha_kiosk_enabled,
+                )
+                counts = await consolidator.consolidate_day(day)
+                logger.info(
+                    "Consolidación de %s completada",
+                    day.isoformat(),
+                    extra={"job_key": "consolidate_day", "status": "ok", **counts},
+                )
+            except Exception as exc:
+                await db.rollback()
+                logger.warning(
+                    "Consolidación de %s fallida: %s",
+                    day.isoformat(),
+                    type(exc).__name__,
+                    extra={"job_key": "consolidate_day", "status": "error"},
                 )
 
 
@@ -172,6 +216,15 @@ async def run_worker(settings: Settings) -> None:
         max_instances=1,
         coalesce=True,
         next_run_time=datetime.now(UTC),
+    )
+    scheduler.add_job(
+        context.consolidation_job,
+        "cron",
+        **CONSOLIDATION_CRON,
+        timezone=settings.app_timezone,
+        id="consolidate_day",
+        max_instances=1,
+        coalesce=True,
     )
     scheduler.start()
     logger.info(

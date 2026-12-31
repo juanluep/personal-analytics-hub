@@ -132,20 +132,17 @@ async def run_backfill(
         return result
 
     except HaConnectorError as exc:
+        await db.rollback()  # la sesión no puede quedar en transacción abortada
         result.status = "error"
         result.sanitized_error = sanitize_error(exc)
-        result.counts = {
-            "inserted": result.inserted,
-            "duplicated": result.duplicated,
-            "chunks": result.chunks,
-        }
-        _close_run(db, run, "error", result)
+        _record_failed_run(db, started_at, result)
         await db.commit()
         raise
     except Exception as exc:
+        await db.rollback()
         result.status = "error"
         result.sanitized_error = sanitize_error(exc)
-        _close_run(db, run, "error", result)
+        _record_failed_run(db, started_at, result)
         await db.commit()
         raise
 
@@ -158,8 +155,26 @@ def _iter_chunks(start: datetime, end: datetime, step: timedelta):
         cursor = chunk_end
 
 
-def _close_run(db: AsyncSession, run, status: str, result: BackfillResult) -> None:  # type: ignore[no-untyped-def]
-    run.status = status
-    run.ended_at = datetime.now(UTC)
-    run.counts = result.counts
-    run.sanitized_error = result.sanitized_error
+def _record_failed_run(db: AsyncSession, started_at: datetime, result: BackfillResult) -> None:
+    """Registra una fila nueva de run fallido tras el rollback.
+
+    El rollback descarta la fila ``running`` insertada al empezar, así que
+    se crea aquí una fila explícita con el resumen saneado (T03).
+    """
+    from app.models import CollectionRun
+
+    db.add(
+        CollectionRun(
+            job_key="ha_backfill",
+            started_at=started_at,
+            ended_at=datetime.now(UTC),
+            status="error",
+            counts={
+                "inserted": result.inserted,
+                "duplicated": result.duplicated,
+                "skipped": result.skipped,
+                "chunks": result.chunks,
+            },
+            sanitized_error=result.sanitized_error,
+        )
+    )

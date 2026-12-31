@@ -35,16 +35,24 @@ def make_event_handler(
     specs_by_entity: dict[str, EntitySpec],
     entity_pks: dict[str, int],
 ) -> EventHandler:
-    """Crea el callback que el cliente WebSocket invoca por cada evento."""
+    """Crea el callback que el cliente WebSocket invoca por cada evento.
+
+    Ante cualquier fallo se hace ``rollback``: sin ello la sesión queda en
+    transacción abortada y todos los eventos posteriores fallarían en bucle
+    (lección del incidente del 31/12/2026).
+    """
 
     async def handle_event(event: dict) -> None:
-        sample = state_changed_sample(event)
-        if sample is None:
-            return
-        if sample.entity_id not in specs_by_entity:
-            return
-        counts = await ingest_samples(db, specs_by_entity, entity_pks, [sample])
-        if counts["inserted"] or counts["duplicated"]:
-            await db.commit()
+        try:
+            sample = state_changed_sample(event)
+            if sample is None:
+                return
+            if sample.entity_id not in specs_by_entity:
+                return
+            counts = await ingest_samples(db, specs_by_entity, entity_pks, [sample])
+            if counts["inserted"] or counts["duplicated"]:
+                await db.commit()
+        except Exception:
+            await db.rollback()
 
     return handle_event
