@@ -1,5 +1,24 @@
 # Estado de partida · 31/12/2026
 
+## Evidencia fase 1 (fundamentos e ingesta) · 31/12/2026
+
+Código nuevo en rama local `feature/foundation` (sin push). Todo probado en el Mac personal contra PostgreSQL desechable y mocks sintéticos; **ningún contacto con HA real ni servicios del VPS**.
+
+| Elemento | Estado | Evidencia y limitación |
+|---|---|---|
+| Monorepo backend | V | Python 3.13.18 (uv 0.14.0), fastapi 0.170.8, sqlalchemy 2.1.10 (+greenlet 3.5.6), alembic 1.20.1, psycopg 3.3.11, httpx 0.29.0, websockets 17.4, apscheduler 3.11.4, argon2-cffi 25.1.0; versiones exactas en backend/uv.lock. |
+| Migración base | V | `alembic upgrade head` → `downgrade base` → `upgrade head` verificado contra postgres:18.7 desechable (7 tablas: data_sources, entities, state_events, collection_runs, collection_cursors, users, sessions). |
+| Pruebas backend | V | 63 pruebas pytest pasando: T01 (end_time obligatorio, estado inicial), T02 (reingesta solapada sin duplicados por huella, cursor persistido, desorden reconciliado), T03 (401/429/timeout con error saneado, sin falsos ceros), T04 (día DST de 25 h del 25/10/2026, cruce de medianoche, sin doble conteo), T23 parcial (401 sin sesión, 403 sin CSRF, 429 por intentos, revocación; el 409 de revisión queda para fases 3+). Integración contra BD desechable; se omiten si no está disponible. |
+| Conector HA | V/C | V: REST + WebSocket + backfill 7 días + sondeo 60 s + advisory lock de worker, todo contra mock sintético. C: pendiente única prueba de solo lectura contra HA real con autorización expresa del usuario. |
+| API local | V | Smoke test real documentado: /health/live, /health/ready, login con cookie HttpOnly + CSRF, GET /api/v1/sources protegido, 401/403 correctos. Contrato {code,message,details}. |
+| Catálogo de entidades | V | sync-entities: 143 declaradas, 113 habilitadas; personal/GPS excluido (14), Kiosk desactivado (6, `HA_KIOSK_ENABLED`), helpers propuestos pendientes (10). |
+| Frontend | V | Vite 8.4.5, React 19.3.1, TypeScript 7.1.2, Tailwind 4.3.5, vitest 5.1.2, oxlint; lint/typecheck/test/build en verde; solo portada sin datos personales. Puerto 3000 (coincide con APP_BASE_URL). |
+| Ruff | V | `ruff check .` y `ruff format --check .` sin errores (ruff 0.17.8). |
+
+Limitaciones explícitas de fase 1: sin ingesta real todavía (no hay datos); `location_samples` y tablas de fases 2+ no creadas a propósito; PostgreSQL de desarrollo es desechable y no refleja retención real de HA; no se ha medido consumo de memoria del worker con carga real.
+
+## Estado de partida · 31/12/2026
+
 Leyenda: **V** probado con salida/captura aportada; **C** configurado, pendiente de validación funcional; **D** diseñado; **P** pendiente. No confundir disponibilidad de una entidad con precisión o cobertura.
 
 | Bloque | Estado | Evidencia y limitación |
@@ -23,7 +42,7 @@ Leyenda: **V** probado con salida/captura aportada; **C** configurado, pendiente
 | Git, DNS, SMTP, IA | P | Confirmar repositorio privado personal, dominio PAH, acceso seguro, remitente/destinatario, proveedor/modelo de IA y presupuesto. |
 
 ## Acciones abiertas prioritarias
-- Arrancar captura fiable de histórico/estado de HA sin esperar a todas las interfaces; verificar Recorder y eventos de atributos GPS.
+- **Fase 1**: autorizar y ejecutar la única prueba de conectividad de solo lectura contra HA real (GET /api/ y histórico de unos días) para cerrar la entrega de fase 1; después valorar arrancar el worker de captura para no perder registros.
 - Confirmar 24–48 h de estabilidad Huawei y los contadores de energía/climatización al cruzar el cambio de día/año.
 - Validar teletrabajo con 15 minutos continuos, cambio de usuario, pérdida de señal, reinicio y medianoche.
 - Medir frecuencia/precisión GPS fuera de casa, sin compartir coordenadas en chat.

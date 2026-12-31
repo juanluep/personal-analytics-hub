@@ -1,0 +1,212 @@
+"""Worker de adquisición (fase 1).
+
+Una sola instancia protegida por advisory lock de PostgreSQL. Jobs:
+- Sondeo REST cada ``HA_POLL_SECONDS`` (configurable).
+- Backfill de histórico al arrancar y cada 6 horas, reanudado por cursor.
+- Listener WebSocket ``state_changed`` con reconexión y backoff exponencial.
+
+El worker nunca acciona dispositivos ni escribe en HA (solo lectura).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from datetime import UTC, datetime, timedelta
+
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.connectors.home_assistant.client_rest import HaRestClient
+from app.connectors.home_assistant.client_ws import HaWebSocketClient
+from app.core.config import Settings
+from app.ingestion.backfill import run_backfill
+from app.ingestion.entity_map import EntitySpec, load_entity_map
+from app.ingestion.listener import make_event_handler
+from app.ingestion.poller import poll_once
+from app.repositories.catalog import (
+    HOME_ASSISTANT_KEY,
+    ensure_data_source,
+    ensure_entities,
+    entity_pks_by_id,
+    release_worker_lock,
+    try_acquire_worker_lock,
+)
+
+logger = logging.getLogger("pah.worker")
+
+WORKER_LOCK_KEY = 42123  # clave fija del advisory lock de PAH
+BACKFILL_INTERVAL_HOURS = 6
+
+
+def ws_url_from(base_url: str) -> str:
+    """Deriva la URL de WebSocket de la URL REST de HA."""
+    url = base_url.rstrip("/")
+    if url.startswith("https://"):
+        return url.replace("https://", "wss://", 1) + "/api/websocket"
+    if url.startswith("http://"):
+        return url.replace("http://", "ws://", 1) + "/api/websocket"
+    raise ValueError("HA_URL debe empezar por http:// o https://")
+
+
+class IngestionContext:
+    """Estado compartido por los jobs: catálogo, specs y cliente REST."""
+
+    def __init__(self, settings: Settings, factory: async_sessionmaker[AsyncSession]) -> None:
+        self.settings = settings
+        self.factory = factory
+        self.specs: list[EntitySpec] = load_entity_map(
+            settings.ha_entity_map, kiosk_enabled=settings.ha_kiosk_enabled
+        )
+        self.specs_by_entity = {spec.entity_id: spec for spec in self.specs if spec.enabled}
+        self.source_id: int | None = None
+        self.entity_pks: dict[str, int] = {}
+        # Sin HA_URL el worker arranca en modo pasivo (desarrollo): catálogo
+        # sincronizado, pero sin jobs de adquisición ni llamadas externas.
+        self.rest: HaRestClient | None = (
+            HaRestClient(
+                settings.ha_url,
+                settings.ha_token,
+                verify_tls=settings.ha_verify_tls,
+                timeout=settings.ha_timeout_seconds,
+            )
+            if settings.ha_url
+            else None
+        )
+
+    async def sync_catalog(self) -> None:
+        """Sincroniza data_sources/entities con el mapa declarativo."""
+        async with self.factory() as db:
+            source = await ensure_data_source(db, key=HOME_ASSISTANT_KEY, kind="home_assistant")
+            counts = await ensure_entities(db, source.id, self.specs)
+            self.source_id = source.id
+            self.entity_pks = await entity_pks_by_id(db, source.id)
+            await db.commit()
+        logger.info(
+            "Catálogo sincronizado: %s", counts, extra={"job_key": "sync_catalog", "status": "ok"}
+        )
+
+    async def poll_job(self) -> None:
+        if self.rest is None:
+            return
+        assert self.source_id is not None
+        async with self.factory() as db:
+            try:
+                counts = await poll_once(
+                    self.rest, db, self.source_id, self.specs_by_entity, self.entity_pks
+                )
+                logger.info(
+                    "Sondeo completado",
+                    extra={"job_key": "ha_poll", "status": "ok", **counts},
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Sondeo fallido: %s",
+                    type(exc).__name__,
+                    extra={"job_key": "ha_poll", "status": "error"},
+                )
+
+    async def backfill_job(self) -> None:
+        if self.rest is None:
+            return
+        assert self.source_id is not None
+        end_utc = datetime.now(UTC)
+        start_utc = end_utc - timedelta(days=self.settings.ha_backfill_days)
+        async with self.factory() as db:
+            try:
+                result = await run_backfill(
+                    self.rest,
+                    db,
+                    self.source_id,
+                    self.specs,
+                    start_utc=start_utc,
+                    end_utc=end_utc,
+                    chunk_hours=self.settings.ha_history_chunk_hours,
+                    entity_pks=self.entity_pks,
+                )
+                logger.info(
+                    "Backfill completado: inserted=%d duplicated=%d chunks=%d",
+                    result.inserted,
+                    result.duplicated,
+                    result.chunks,
+                    extra={"job_key": "ha_backfill", "status": result.status},
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Backfill fallido: %s",
+                    type(exc).__name__,
+                    extra={"job_key": "ha_backfill", "status": "error"},
+                )
+
+
+async def run_worker(settings: Settings) -> None:
+    """Arranca el worker único (o termina si otra instancia tiene el lock)."""
+    from app.core.db import build_db_engine, build_session_factory
+
+    engine = build_db_engine(settings)
+    factory = build_session_factory(engine)
+
+    async with factory() as db:
+        locked = await try_acquire_worker_lock(db, WORKER_LOCK_KEY)
+    if not locked:
+        logger.error("Otra instancia del worker está activa; saliendo.")
+        return
+
+    context = IngestionContext(settings, factory)
+    await context.sync_catalog()
+
+    scheduler = AsyncIOScheduler(timezone=settings.app_timezone)
+    scheduler.add_job(
+        context.poll_job,
+        "interval",
+        seconds=max(10, settings.ha_poll_seconds),
+        id="ha_poll",
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        context.backfill_job,
+        "interval",
+        hours=BACKFILL_INTERVAL_HOURS,
+        id="ha_backfill",
+        max_instances=1,
+        coalesce=True,
+        next_run_time=datetime.now(UTC),
+    )
+    scheduler.start()
+    logger.info(
+        "Worker iniciado: poll=%ds backfill=%dh", settings.ha_poll_seconds, BACKFILL_INTERVAL_HOURS
+    )
+
+    stop = asyncio.Event()
+    listener: HaWebSocketClient | None = None
+    listener_task: asyncio.Task | None = None
+    if not settings.ha_url or not settings.ha_token:
+        logger.warning("HA_URL/HA_TOKEN sin configurar: worker en modo pasivo (sin adquisición).")
+    if settings.ha_url and settings.ha_token:
+        async with factory() as db:
+            handler = make_event_handler(
+                db, context.source_id or 0, context.specs_by_entity, context.entity_pks
+            )
+        listener = HaWebSocketClient(
+            ws_url_from(settings.ha_url),
+            settings.ha_token,
+            handler,
+            connect_timeout=settings.ha_timeout_seconds,
+        )
+        listener_task = asyncio.create_task(listener.listen_forever(stop))
+
+    try:
+        await asyncio.Event().wait()  # hasta que llegue una señal de fin
+    except asyncio.CancelledError:
+        pass
+    finally:
+        stop.set()
+        scheduler.shutdown(wait=False)
+        if listener_task is not None:
+            listener_task.cancel()
+        await context.rest.aclose()
+        async with factory() as db:
+            await release_worker_lock(db, WORKER_LOCK_KEY)
+        await engine.dispose()
+        logger.info("Worker detenido")

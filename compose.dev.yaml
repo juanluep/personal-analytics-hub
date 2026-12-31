@@ -1,0 +1,27 @@
+# Compose de DESARROLLO: PostgreSQL 18 desechable en puertos loopback.
+# No incluye servicios de producción ni redes del VPS (docs/deployment.md).
+# Arrancar: docker compose -f compose.dev.yaml up -d
+# Parar y eliminar datos: docker compose -f compose.dev.yaml down -v
+services:
+  postgres-dev:
+    image: postgres:18.7
+    container_name: pah_postgres_dev
+    environment:
+      POSTGRES_USER: ${DB_USER:-pah_app}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-pah_dev_password}
+      POSTGRES_DB: ${DB_NAME:-personal_analytics}
+      # Igual que en producción: PGDATA explícito bajo /var/lib/postgresql
+      PGDATA: /var/lib/postgresql/data/pgdata
+      TZ: Europe/Madrid
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pah_pgdata_dev:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pah_pgdata_dev:
