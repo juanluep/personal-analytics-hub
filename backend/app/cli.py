@@ -94,9 +94,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    configure_logging("WARNING")
-    args = build_parser().parse_args(argv)
     settings = get_settings()
+    configure_logging(settings.log_level)
+    args = build_parser().parse_args(argv)
     if args.command == "create-admin":
         return asyncio.run(command_create_admin(settings, args.username))
     if args.command == "sync-entities":

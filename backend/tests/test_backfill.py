@@ -272,7 +272,11 @@ async def test_worker_lock_single_instance(db_session):
 
     from app.repositories.catalog import release_worker_lock, try_acquire_worker_lock
 
-    first = await try_acquire_worker_lock(db_session, 42123)
+    # Clave distinta a la del worker real (42123) para no chocar con una
+    # instancia en ejecución durante las pruebas.
+    test_lock_key = 987654
+
+    first = await try_acquire_worker_lock(db_session, test_lock_key)
     assert first is True
     # El mismo lock desde otra conexión no se puede adquirir
     from app.core.db import build_db_engine, build_session_factory
@@ -280,11 +284,11 @@ async def test_worker_lock_single_instance(db_session):
     engine = build_db_engine(make_test_settings(), timeout=5)
     factory = build_session_factory(engine)
     async with factory() as other:
-        second = await try_acquire_worker_lock(other, 42123)
+        second = await try_acquire_worker_lock(other, test_lock_key)
         assert second is False
-    await release_worker_lock(db_session, 42123)
+    await release_worker_lock(db_session, test_lock_key)
     async with factory() as other:
-        third = await try_acquire_worker_lock(other, 42123)
+        third = await try_acquire_worker_lock(other, test_lock_key)
         assert third is True
         await other.execute(text("SELECT 1"))
     await engine.dispose()
