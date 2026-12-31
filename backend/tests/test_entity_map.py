@@ -34,31 +34,22 @@ def test_map_loads_all_sections():
     assert sections == EXPECTED_SECTIONS
 
 
-def test_personal_section_excluded_from_ingestion():
+def test_personal_section_enabled_with_fine_roles():
+    """Fase 3: la sección personal se ingiere con roles finos."""
     specs = load_entity_map(str(MAP_PATH))
-    personal = [spec for spec in specs if spec.section == "personal"]
     raw = _raw()["personal"]
-    declared = sum(
-        1
-        for key in (
-            "tracker",
-            "person",
-            "home",
-            "office",
-            "pilates",
-            "away",
-            "home_daily_hours",
-            "pilates_daily_hours",
-            "professional_mac",
-            "remote_work_now",
-            "remote_work_today",
-        )
-        if raw.get(key)
-    ) + len(raw.get("zones", {}))
-    assert len(personal) == declared
-    assert all(not spec.enabled for spec in personal)
-    tracker = next(spec for spec in personal if spec.entity_id == raw["tracker"])
-    assert "privacidad" in (tracker.note or "")
+    by_id = {spec.entity_id: spec for spec in specs}
+
+    tracker = by_id[raw["tracker"]]
+    assert tracker.enabled is True
+    assert tracker.role == "tracker"  # se redirige a location_samples
+    assert by_id[raw["office"]].role == "presence_office"
+    assert by_id[raw["remote_work_now"]].role == "remote_now"
+    assert by_id[raw["remote_work_today"]].role == "remote_today"
+    # Las zonas se ingieren como configuración, sin lat/lon en atributos
+    for zone in raw["zones"].values():
+        assert by_id[zone["id"]].role == "zone_config"
+        assert by_id[zone["id"]].enabled is True
 
 
 def test_kiosk_disabled_by_default_enabled_by_flag():
@@ -103,7 +94,8 @@ def test_no_duplicates_and_valid_kinds():
 def test_counts_match_declarations():
     specs = load_entity_map(str(MAP_PATH))
     assert len(specs) == 143
-    assert sum(1 for spec in specs if spec.enabled) == 113
+    # 113 no personales + 14 personales habilitadas (fase 3)
+    assert sum(1 for spec in specs if spec.enabled) == 127
 
 
 def test_loading_is_deterministic():

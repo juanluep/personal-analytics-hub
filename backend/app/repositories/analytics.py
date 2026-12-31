@@ -10,7 +10,91 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.analytics.climate import Interval
-from app.models import ClimateDaily, ClimateInterval, EnergyDaily
+from app.models import ActivityDaily, ClimateDaily, ClimateInterval, EnergyDaily, PilatesSession
+
+
+async def upsert_activity_daily(
+    db: AsyncSession,
+    *,
+    local_date: date,
+    office: bool | None,
+    remote_work: bool | None,
+    pilates: bool | None,
+    pilates_sessions: int | None,
+    quality: list[str],
+    evidence: dict,
+    method_version: str,
+) -> None:
+    """Upsert de la clasificación diaria; NULL = desconocido, nunca falso."""
+    stmt = (
+        pg_insert(ActivityDaily)
+        .values(
+            local_date=local_date,
+            office=office,
+            remote_work=remote_work,
+            pilates=pilates,
+            pilates_sessions=pilates_sessions,
+            quality=quality,
+            evidence=evidence,
+            manual_override=False,
+            revision=0,
+            method_version=method_version,
+            computed_at=datetime.now(UTC),
+        )
+        .on_conflict_do_update(
+            index_elements=["local_date"],
+            set_={
+                "office": office,
+                "remote_work": remote_work,
+                "pilates": pilates,
+                "pilates_sessions": pilates_sessions,
+                "quality": quality,
+                "evidence": evidence,
+                "method_version": method_version,
+                "computed_at": datetime.now(UTC),
+            },
+        )
+    )
+    await db.execute(stmt)
+
+
+async def replace_pilates_sessions(
+    db: AsyncSession,
+    *,
+    local_date: date,
+    sessions: list[Interval],
+    confidence: float | None,
+    method_version: str,
+) -> None:
+    """Reconstruye las sesiones derivadas del día (las manuales se conservan)."""
+    from sqlalchemy import delete
+
+    await db.execute(
+        delete(PilatesSession).where(
+            PilatesSession.local_date == local_date,
+            PilatesSession.manual_override.is_(False),
+        )
+    )
+    for session in sessions:
+        db.add(
+            PilatesSession(
+                local_date=local_date,
+                started_at=session.start,
+                ended_at=session.end,
+                confidence=confidence,
+                status="derived",
+                method_version=method_version,
+            )
+        )
+
+
+async def get_activity_daily_range(db: AsyncSession, start: date, end: date) -> list[ActivityDaily]:
+    stmt = (
+        select(ActivityDaily)
+        .where(ActivityDaily.local_date >= start, ActivityDaily.local_date <= end)
+        .order_by(ActivityDaily.local_date.asc())
+    )
+    return list((await db.execute(stmt)).scalars())
 
 
 async def upsert_energy_daily(

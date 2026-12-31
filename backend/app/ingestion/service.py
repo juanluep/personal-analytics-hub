@@ -84,10 +84,16 @@ async def ingest_samples(
     inserted = 0
     duplicated = 0
     skipped = 0
+    tracker_routed = 0
     for sample in samples:
         spec = specs_by_entity.get(sample.entity_id)
         if spec is None or not spec.enabled:
             skipped += 1
+            continue
+        if spec.role == "tracker":
+            # El tracker va a location_samples (fase 3b): jamás a state_events,
+            # ni siquiera su estado textual con atributos de posición.
+            tracker_routed += 1
             continue
         entity_pk = entity_pks.get(sample.entity_id)
         if entity_pk is None:
@@ -106,4 +112,9 @@ async def ingest_samples(
             duplicated += 1
         if event.value_numeric is not None:
             prev_values[sample.entity_id] = event.value_numeric
-    return {"inserted": inserted, "duplicated": duplicated, "skipped": skipped}
+    return {
+        "inserted": inserted,
+        "duplicated": duplicated,
+        "skipped": skipped,
+        "tracker_routed": tracker_routed,
+    }

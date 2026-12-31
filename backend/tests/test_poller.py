@@ -38,9 +38,11 @@ async def test_poll_filters_allowlist_and_deduplicates(catalog):
     specs_by_entity = {spec.entity_id: spec for spec in catalog.specs_enabled}
 
     first = await poll_once(rest, db, catalog.source.id, specs_by_entity, catalog.pks)
-    # /api/states devuelve el último estado por entidad: 1 permitida + 1 excluida
+    # /api/states devuelve el último estado por entidad: energía insertada y
+    # tracker ENRUTADO a location_samples (fase 3b), nunca a state_events
     assert first["inserted"] == 1
-    assert first["skipped"] == 1
+    assert first["tracker_routed"] == 1
+    assert first["skipped"] == 0
 
     # Muestra inalterada: el sondeo repetido no fabrica eventos nuevos
     second = await poll_once(rest, db, catalog.source.id, specs_by_entity, catalog.pks)

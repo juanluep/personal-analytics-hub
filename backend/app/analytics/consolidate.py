@@ -18,11 +18,19 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.analytics.activity import (
+    PresenceDay,
+    classify_activity_day,
+    pilates_sessions_of,
+    presence_day,
+    remote_work_day,
+)
 from app.analytics.climate import (
     Interval,
     ModePoint,
     climate_day_intervals,
     compressor_seconds,
+    state_intervals,
     sum_seconds,
     union_seconds,
 )
@@ -33,7 +41,7 @@ from app.analytics.energy import (
     counter_delta,
     derived_energy,
 )
-from app.analytics.keys import AnalyticsKeys
+from app.analytics.keys import ActivityKeys, AnalyticsKeys
 from app.core.timeutil import local_day_bounds_utc
 from app.models import CollectionRun, StateEvent
 from app.repositories.analytics import (
@@ -220,6 +228,116 @@ class DayConsolidator:
             "house_any_on_seconds": union_seconds(house_intervals),
         }
 
+    # -- Actividad (fase 3a) ------------------------------------------------
+
+    async def _activity_presence(self, entity_id: str, start, end) -> PresenceDay:
+        window = await self._window(entity_id, start, end)
+        points = [ModePoint(at=e.occurred_at, mode=e.state_raw) for e in window.inside]
+        before = (
+            ModePoint(at=window.before.occurred_at, mode=window.before.state_raw)
+            if window.before
+            else None
+        )
+        after = (
+            ModePoint(at=window.after.occurred_at, mode=window.after.state_raw)
+            if window.after
+            else None
+        )
+        return presence_day(before, points, after, start=start, end=end)
+
+    async def _consolidate_activity(self, day: date, start: datetime, end: datetime) -> dict:
+        keys: ActivityKeys = self.keys.activity
+        office_presence = await self._activity_presence(keys.office, start, end)
+        pilates_presence = await self._activity_presence(keys.pilates, start, end)
+
+        # Flag diario: historia del día, nunca solo el estado actual (T12)
+        flag_window = await self._window(keys.remote_today, start, end)
+        flag_inside = [e for e in flag_window.inside if e.state_raw in ("on", "off")]
+        flag_today: bool | None = None
+        if flag_inside or flag_window.before is not None:
+            flag_before = (
+                ModePoint(at=flag_window.before.occurred_at, mode=flag_window.before.state_raw)
+                if flag_window.before
+                else None
+            )
+            flag_points = [ModePoint(at=e.occurred_at, mode=e.state_raw) for e in flag_inside]
+            flag_after = (
+                ModePoint(at=flag_window.after.occurred_at, mode=flag_window.after.state_raw)
+                if flag_window.after
+                else None
+            )
+            flag_intervals, _cov, _q = state_intervals(
+                flag_before, flag_points, flag_after, start=start, end=end, on_values={"on"}
+            )
+            flag_today = bool(flag_intervals)
+
+        remote_window = await self._window(keys.remote_now, start, end)
+        remote_result = remote_work_day(
+            (
+                ModePoint(at=remote_window.before.occurred_at, mode=remote_window.before.state_raw)
+                if remote_window.before
+                else None
+            ),
+            [ModePoint(at=e.occurred_at, mode=e.state_raw) for e in remote_window.inside],
+            (
+                ModePoint(at=remote_window.after.occurred_at, mode=remote_window.after.state_raw)
+                if remote_window.after
+                else None
+            ),
+            start=start,
+            end=end,
+            flag_today=flag_today,
+        )
+
+        classified = classify_activity_day(
+            office_presence=office_presence,
+            pilates_presence=pilates_presence,
+            remote=remote_result,
+            tz=self.tz,
+        )
+
+        from sqlalchemy import select
+
+        from app.models import ActivityDaily
+        from app.repositories.analytics import (
+            replace_pilates_sessions,
+            upsert_activity_daily,
+        )
+
+        existing = (
+            await self.db.execute(select(ActivityDaily).where(ActivityDaily.local_date == day))
+        ).scalar_one_or_none()
+
+        # Datos manuales conservados al recalcular (docs/functional.md F11)
+        if existing is not None and existing.manual_override:
+            return {"activity": "manual_preserved", "pilates_sessions": 0}
+
+        await upsert_activity_daily(
+            self.db,
+            local_date=day,
+            office=classified.office,
+            remote_work=classified.remote_work,
+            pilates=classified.pilates,
+            pilates_sessions=classified.pilates_session_count,
+            quality=classified.quality,
+            evidence=classified.evidence,
+            method_version=METHOD_VERSION,
+        )
+        sessions = pilates_sessions_of(pilates_presence)
+        await replace_pilates_sessions(
+            self.db,
+            local_date=day,
+            sessions=sessions,
+            confidence=pilates_presence.coverage,
+            method_version=METHOD_VERSION,
+        )
+        return {
+            "activity_quality": classified.quality,
+            "pilates_sessions": len(sessions),
+            "office": classified.office,
+            "remote_work": classified.remote_work,
+        }
+
     # -- Orquestación -------------------------------------------------------
 
     async def consolidate_day(self, day: date) -> dict:
@@ -235,8 +353,14 @@ class DayConsolidator:
 
         energy_report = await self._consolidate_energy(day, start, end)
         climate_report = await self._consolidate_climate(day, start, end)
+        activity_report = await self._consolidate_activity(day, start, end)
 
-        counts = {"date": day.isoformat(), **energy_report, **climate_report}
+        counts = {
+            "date": day.isoformat(),
+            **energy_report,
+            **climate_report,
+            **activity_report,
+        }
         run.status = "success"
         run.counts = counts
         await self.db.commit()

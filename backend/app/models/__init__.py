@@ -1,5 +1,6 @@
 """Modelos ORM de PAH (fase 1). Se exportan para Alembic y la API."""
 
+from app.models.activity import ActivityDaily, AuditEvent, PilatesSession
 from app.models.analytics import ClimateDaily, ClimateInterval, EnergyDaily
 from app.models.auth import User, UserSession
 from app.models.base import Base
@@ -7,6 +8,8 @@ from app.models.ingestion import CollectionCursor, CollectionRun, StateEvent
 from app.models.sources import DataSource, Entity
 
 __all__ = [
+    "ActivityDaily",
+    "AuditEvent",
     "Base",
     "ClimateDaily",
     "ClimateInterval",
@@ -15,6 +18,7 @@ __all__ = [
     "DataSource",
     "EnergyDaily",
     "Entity",
+    "PilatesSession",
     "StateEvent",
     "User",
     "UserSession",

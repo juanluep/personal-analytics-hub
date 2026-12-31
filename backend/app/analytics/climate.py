@@ -41,19 +41,22 @@ def _is_known(mode: str) -> bool:
     return mode not in UNKNOWN_MODES
 
 
-def climate_day_intervals(
+def state_intervals(
     before: ModePoint | None,
     inside: list[ModePoint],
     after: ModePoint | None,
     *,
     start: datetime,
     end: datetime,
+    on_values: frozenset[str],
 ) -> tuple[list[Interval], float, list[str]]:
-    """Intervalos de encendido de un equipo en ``[start, end)``.
+    """Intervalos ``on`` de una serie de estados binarios en ``[start, end)``.
 
-    Devuelve (intervalos, cobertura 0..1, calidad). Los huecos por estados
-    desconocidos o falta de lecturas reducen la cobertura y nunca cuentan
-    como encendido ni como apagado.
+    Semántica compartida por climatización y presencia (fase 3):
+    - Un estado persiste hasta su siguiente lectura; sin lectura posterior
+      al cierre del día, el tramo final no se prolonga (hueco no verificado).
+    - ``unavailable``/``unknown`` dejan hueco: ni encendido ni apagado
+      (T09/T13).
     """
     events = sorted(inside, key=lambda p: p.at)
     if after is not None:
@@ -80,7 +83,7 @@ def climate_day_intervals(
         segment_end = min(point.at, end)
         if current_mode is not None and segment_end > segment_start:
             known_seconds += (segment_end - segment_start).total_seconds()
-            if current_mode in ON_MODES:
+            if current_mode in on_values:
                 intervals.append(Interval(segment_start, segment_end, current_mode))
         current_mode = point.mode if _is_known(point.mode) else None
         current_at = point.at
@@ -90,7 +93,7 @@ def climate_day_intervals(
     if after is not None and current_mode is not None and current_at < end:
         segment_start = max(current_at, start)
         known_seconds += (end - segment_start).total_seconds()
-        if current_mode in ON_MODES:
+        if current_mode in on_values:
             intervals.append(Interval(segment_start, end, current_mode))
 
     quality = ["derived"]
@@ -100,6 +103,18 @@ def climate_day_intervals(
     elif coverage < 1.0:
         quality.append("partial")
     return intervals, min(coverage, 1.0), quality
+
+
+def climate_day_intervals(
+    before: ModePoint | None,
+    inside: list[ModePoint],
+    after: ModePoint | None,
+    *,
+    start: datetime,
+    end: datetime,
+) -> tuple[list[Interval], float, list[str]]:
+    """Intervalos de encendido de un equipo de climatización (T09)."""
+    return state_intervals(before, inside, after, start=start, end=end, on_values=ON_MODES)
 
 
 def union_seconds(intervals: list[Interval]) -> int:

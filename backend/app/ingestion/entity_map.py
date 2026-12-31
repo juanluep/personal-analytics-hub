@@ -1,8 +1,9 @@
 """Mapa declarativo de entidades (``config/entities.example.json``).
 
-Reglas de fase 1 (docs/roadmap.md y docs/security.md):
-- La sección ``personal`` (GPS/zonas) queda excluida de la ingesta hasta que
-  el usuario confirme la política de privacidad y el TTL de 7 días.
+Reglas vigentes (tras la confirmación del usuario del 31/12/2026, fase 3):
+- La sección ``personal`` está habilitada; el tracker se redirige a
+  ``location_samples`` (tabla aparte con TTL de 7 días, fase 3b), nunca a
+  ``state_events``. El allowlist de atributos excluye lat/lon.
 - ``solar_kiosk`` es fuente secundaria de nube: presente en el catálogo,
   desactivada por defecto.
 - ``energy_helpers.verify_created`` corresponde a entidades propuestas cuya
@@ -233,59 +234,37 @@ def _build_specs(data: dict, *, kiosk_enabled: bool) -> list[EntitySpec]:
             )
         )
 
-    # Actividad personal: EXCLUIDA en fase 1 (GPS/privacidad)
+    # Actividad personal: habilitada tras confirmación del usuario
+    # (31/12/2026). Roles finos para ingesta y consolidación; el tracker va
+    # a location_samples (fase 3b), nunca a state_events.
     personal = data.get("personal", {})
-    for key in (
-        "tracker",
-        "person",
-        "home",
-        "office",
-        "pilates",
-        "away",
-        "home_daily_hours",
-        "pilates_daily_hours",
-        "professional_mac",
-        "remote_work_now",
-        "remote_work_today",
-    ):
+    personal_roles: dict[str, str] = {
+        "tracker": "tracker",
+        "person": "person_state",
+        "home": "presence_home",
+        "office": "presence_office",
+        "pilates": "presence_pilates",
+        "away": "presence_away",
+        "home_daily_hours": "hours_daily",
+        "pilates_daily_hours": "hours_daily",
+        "professional_mac": "remote_mac",
+        "remote_work_now": "remote_now",
+        "remote_work_today": "remote_today",
+    }
+    for key, role in personal_roles.items():
         value = personal.get(key)
         if isinstance(value, str):
-            specs.append(
-                EntitySpec(
-                    value,
-                    "personal",
-                    None,
-                    _kind_of(value),
-                    "personal",
-                    False,
-                    PERSONAL_EXCLUDED_NOTE,
-                )
-            )
+            specs.append(EntitySpec(value, role, None, _kind_of(value), "personal", True, None))
         elif isinstance(value, dict) and "id" in value:
             specs.append(
-                EntitySpec(
-                    value["id"],
-                    "personal",
-                    None,
-                    _kind_of(value["id"]),
-                    "personal",
-                    False,
-                    PERSONAL_EXCLUDED_NOTE,
-                )
+                EntitySpec(value["id"], role, None, _kind_of(value["id"]), "personal", True, None)
             )
     for zone in personal.get("zones", {}).values():
         zone_id = zone.get("id")
         if zone_id:
+            # Configuración de zona; el allowlist de atributos excluye lat/lon
             specs.append(
-                EntitySpec(
-                    zone_id,
-                    "personal",
-                    None,
-                    _kind_of(zone_id),
-                    "personal",
-                    False,
-                    PERSONAL_EXCLUDED_NOTE,
-                )
+                EntitySpec(zone_id, "zone_config", None, _kind_of(zone_id), "personal", True, None)
             )
 
     # Orden determinista: sección declarada, luego entity_id
