@@ -51,6 +51,18 @@ class Settings(BaseSettings):
     # Visitas (fase 3b): TTL de coordenadas crudas con purga diaria (T24)
     location_retention_days: int = 7
 
+    # Meteorología (fase 4): coordenadas públicas de referencia (no domicilio)
+    weather_lat: float = 37.3891
+    weather_lon: float = -5.9845
+    open_meteo_archive_url: str = "https://archive-api.open-meteo.com/v1/archive"
+    weather_requery_days: int = 10
+    # Fijar tras comprobar cobertura de variables (docs/weather.md); vacío =
+    # modelo por defecto de la API, etiquetado como reanálisis sin especificar
+    open_meteo_model: str = ""
+    # AEMET: desactivado hasta clave y estación confirmadas por el usuario
+    aemet_api_key: str = ""
+    aemet_station_id: str = ""
+
     log_level: str = "INFO"
 
     @property

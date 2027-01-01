@@ -70,6 +70,19 @@ Decisiones del usuario aplicadas: sección personal habilitada (GPS con TTL de 7
 
 Limitaciones de fase 3: T16 en su parte OSM (429/reintentos de proveedor externo) queda pendiente de la activación autorizada de OSM (fase 8); el `remote_work=True` de hoy requiere validación del usuario (cuenta profesional activa en el Mac); paradas históricas anteriores al 31/12 08:13 no recuperables (el Recorder del tracker no conserva más); pruebas de campo de precisión/frecuencia GPS pendientes (docs/testing.md).
 
+## Evidencia fase 4 (meteorología) · 1/1/2027
+
+| Elemento | Estado | Evidencia y limitación |
+|---|---|---|
+| Migración 0005 | V | `weather_daily` con procedencia (día, proveedor, dataset, rejilla/estación); upgrade/downgrade verificado. |
+| Adaptador Open-Meteo | V | T19: arrays inconsistentes o fechas fuera de rango → rechazo completo; nulos por campo → día parcial (NULL, nunca cero); fechas ausentes → lista de ausentes; sol en segundos (horas solo en presentación). Rejilla real guardada como referencia. |
+| AEMET | D/C | Cliente según contrato público (dos pasos con URL de datos, coma decimal, `Inap` → 0,0 observado, sol horas→segundos) probado con mocks; **desactivado hasta clave y estación confirmadas por el usuario** (no se inventan identificadores). |
+| T20 (parcial, sin correo) | V | La observación AEMET se añade sin borrar el reanálisis; re-fetch idéntico no sube revisión; la API prefiere observación con procedencia visible. La parte «sin correo duplicado» es de fase 6. |
+| Job diario | V | Cron 05:30 Europe/Madrid (antes del informe 06:00) + CLI `sync-weather`; ventana reconsultable de 10 días, idempotente. |
+| Con datos reales (1/1/2027) | V | Sincronización real Open-Meteo: 10 días (22–31/12) insertados, re-fetch → `unchanged=10` (idempotencia); rejilla 37.3638,−5.9761; p. ej. 31/12: media 10,8 °C, sol 8,8 h, radiación 10,03 MJ/m² — coherente con 9,47 kWh producidos ese día. Etiqueta `estimated` en todos (reanálisis, no estación). |
+
+Limitaciones de fase 4: **F06 no completo** hasta confirmar estación AEMET, clave y condiciones (decisión del usuario); el sol del reanálisis aparece clavado en 8,8 h varios días (artefacto conocido de ERA5; la observación de estación será la referencia); sin atribución visual en UI (fase 5) ni informes (fase 6).
+
 ## Estado de partida · 31/12/2026
 
 Leyenda: **V** probado con salida/captura aportada; **C** configurado, pendiente de validación funcional; **D** diseñado; **P** pendiente. No confundir disponibilidad de una entidad con precisión o cobertura.
@@ -95,7 +108,7 @@ Leyenda: **V** probado con salida/captura aportada; **C** configurado, pendiente
 | Git, DNS, SMTP, IA | P | Confirmar repositorio privado personal, dominio PAH, acceso seguro, remitente/destinatario, proveedor/modelo de IA y presupuesto. |
 
 ## Acciones abiertas prioritarias
-- **Fases 1-2 cerradas** en código con pruebas y validación contra HA real de solo lectura; captura continua activa en el Mac (worker con backfill 6 h y consolidación 00:30). Siguiente decisión: dónde vive la captura definitiva (VPS fase 7) y validación física formal de energía/clima con el usuario (día soleado: signos ya coherentes).
+- **Fases 1-4 cerradas** en código con pruebas y validación contra datos reales (HA de solo lectura, Open-Meteo público); captura continua activa en el Mac con los siete jobs del worker. Pendiente de usuario: **clave AEMET + elección de estación** para completar F06, y validación física de energía/clima (el comedor consume con modo off: 1,83 kWh el 31/12 con on=0s, cuantificado).
 - Confirmar 24–48 h de estabilidad Huawei y los contadores de energía/climatización al cruzar el cambio de día/año.
 - Validar teletrabajo con 15 minutos continuos, cambio de usuario, pérdida de señal, reinicio y medianoche.
 - Medir frecuencia/precisión GPS fuera de casa, sin compartir coordenadas en chat.

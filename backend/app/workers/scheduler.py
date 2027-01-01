@@ -43,6 +43,7 @@ BACKFILL_INTERVAL_HOURS = 6
 CONSOLIDATION_CRON = {"hour": 0, "minute": 30}  # Europe/Madrid (docs/architecture.md)
 STOPS_CRON = {"hour": 3, "minute": 30}  # tras la consolidación del día
 PURGE_CRON = {"hour": 4, "minute": 30}  # TTL de coordenadas (T24)
+WEATHER_CRON = {"hour": 5, "minute": 30}  # reconsulta antes del informe 06:00
 
 
 def ws_url_from(base_url: str) -> str:
@@ -240,6 +241,25 @@ class IngestionContext:
                     extra={"job_key": "purge_location", "status": "error"},
                 )
 
+    async def weather_job(self) -> None:
+        """Meteorología diaria: reanálisis + observación si está configurada."""
+        from app.analytics.weather import sync_weather
+
+        async with self.factory() as db:
+            try:
+                counts = await sync_weather(db, self.settings)
+                logger.info(
+                    "Meteorología sincronizada",
+                    extra={"job_key": "weather_sync", "status": "ok", **counts},
+                )
+            except Exception as exc:
+                await db.rollback()
+                logger.warning(
+                    "Sincronización meteorológica fallida: %s",
+                    type(exc).__name__,
+                    extra={"job_key": "weather_sync", "status": "error"},
+                )
+
 
 async def run_worker(settings: Settings) -> None:
     """Arranca el worker único (o termina si otra instancia tiene el lock)."""
@@ -299,6 +319,15 @@ async def run_worker(settings: Settings) -> None:
         **PURGE_CRON,
         timezone=settings.app_timezone,
         id="purge_location",
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        context.weather_job,
+        "cron",
+        **WEATHER_CRON,
+        timezone=settings.app_timezone,
+        id="weather_sync",
         max_instances=1,
         coalesce=True,
     )

@@ -132,6 +132,22 @@ async def command_purge_location(settings: Settings) -> int:
     return 0
 
 
+async def command_sync_weather(settings: Settings) -> int:
+    """Fase 4: reanálisis Open-Meteo (+ AEMET si hay clave y estación)."""
+    from datetime import UTC, datetime
+
+    from app.analytics.weather import sync_weather
+    from app.core.db import build_db_engine, build_session_factory
+
+    engine = build_db_engine(settings)
+    factory = build_session_factory(engine)
+    async with factory() as db:
+        counts = await sync_weather(db, settings, today=datetime.now(UTC).date())
+    await engine.dispose()
+    print(f"Meteorología sincronizada: {counts}")
+    return 0
+
+
 async def command_run_worker(settings: Settings) -> int:
     from app.workers.scheduler import run_worker
 
@@ -197,6 +213,7 @@ def build_parser() -> argparse.ArgumentParser:
     stops = subparsers.add_parser("detect-stops", help="Detecta paradas y crea visitas (fase 3b)")
     stops.add_argument("--date", default=None, help="YYYY-MM-DD; por defecto ayer")
     subparsers.add_parser("purge-location", help="Purga GPS vencido (TTL 7 días, T24)")
+    subparsers.add_parser("sync-weather", help="Meteorología diaria (fase 4)")
     return parser
 
 
@@ -216,6 +233,8 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(command_detect_stops(settings, args.date))
     if args.command == "purge-location":
         return asyncio.run(command_purge_location(settings))
+    if args.command == "sync-weather":
+        return asyncio.run(command_sync_weather(settings))
     return 1
 
 

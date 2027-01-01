@@ -49,6 +49,7 @@ TABLES_TO_CLEAN = (
     "data_sources",
     "known_zones",
     "places",
+    "weather_daily",
     "sessions",
     "users",
 )

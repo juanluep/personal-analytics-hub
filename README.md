@@ -52,6 +52,9 @@ uv run python -m app.cli consolidate --date 2026-12-30
 uv run python -m app.cli detect-stops --date 2026-12-31
 uv run python -m app.cli purge-location
 
+# Meteorología (fase 4): reanálisis Open-Meteo ~05:30; AEMET requiere clave/estación
+uv run python -m app.cli sync-weather
+
 # Frontend (desde frontend/)
 npm run lint && npm run typecheck && npm run test && npm run build
 npm run dev                                   # dev server en puerto 3000

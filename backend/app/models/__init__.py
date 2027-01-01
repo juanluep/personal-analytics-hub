@@ -15,6 +15,7 @@ from app.models.mobility import (
     Visit,
 )
 from app.models.sources import DataSource, Entity
+from app.models.weather import WeatherDaily
 
 __all__ = [
     "ActivityDaily",
@@ -38,4 +39,5 @@ __all__ = [
     "User",
     "UserSession",
     "Visit",
+    "WeatherDaily",
 ]
