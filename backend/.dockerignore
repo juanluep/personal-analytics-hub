@@ -1,0 +1,13 @@
+# Excluir el venv local (los symlinks de macOS rompen en Linux)
+.venv
+__pycache__
+*.pyc
+.env
+.env.*
+!.env.example
+.git
+.pytest_cache
+.ruff_cache
+.mypy_cache
+htmlcov
+*.egg-info
