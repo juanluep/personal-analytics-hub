@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { getJson, isOfflineError } from '../api/client'
 import type { DashboardDay } from '../api/types'
-import { Card, EmptyState, QualityBadge } from '../components/Card'
+import { Card, EmptyState, PageHeader, QualityBadge } from '../components/Card'
 import { PeriodSelector, periodToRange, type PeriodKey } from '../components/PeriodSelector'
-import { formatDay, formatNumber, formatQuality, formatSeconds, formatTriState } from '../format'
+import { formatDay, formatNumber, formatSeconds, formatTriState } from '../format'
 
 export function HomePage() {
   const [days, setDays] = useState<DashboardDay[]>([])
@@ -33,7 +33,11 @@ export function HomePage() {
   const last = [...days].reverse().find((day) => day.energy || day.activity.office !== null)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <PageHeader
+        title="Inicio"
+        description="Resumen del periodo: trabajo, Pilates, climatización, energía, clima y visitas."
+      />
       <PeriodSelector />
       {error && <EmptyState message={error} />}
       {loaded && !error && days.length === 0 && <EmptyState message="Sin datos en el periodo seleccionado." />}
@@ -43,21 +47,19 @@ export function HomePage() {
         </p>
       )}
       {last && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Card
             title={`Trabajo · ${formatDay(last.date)}`}
-            value={`Oficina ${formatTriState(last.activity.office)} · Teletrabajo ${formatTriState(last.activity.remote_work)}`}
+            value={`Oficina: ${formatTriState(last.activity.office)} · Teletrabajo: ${formatTriState(last.activity.remote_work)}`}
             detail={`Pilates: ${formatTriState(last.activity.pilates)} (${last.activity.pilates_sessions ?? 0} sesiones)`}
-          >
-            <QualityBadge quality={last.activity.quality} />
-          </Card>
+            quality={last.activity.quality}
+          />
           <Card
             title="Climatización"
             value={formatSeconds(last.climate.any_on_seconds)}
             detail={`Horas-equipo: ${formatSeconds(last.climate.equipment_seconds)} · Energía: ${formatNumber(last.climate.energy_kwh, 2, 'kWh')}`}
-          >
-            <QualityBadge quality={last.climate.quality} />
-          </Card>
+            quality={last.climate.quality}
+          />
           <Card
             title="Energía del día"
             value={formatNumber(last.energy?.production_kwh ?? null, 2, 'kWh producidos')}
@@ -83,24 +85,24 @@ export function HomePage() {
           />
         </div>
       )}
-      <section className="overflow-x-auto">
-        <h2 className="mb-2 text-sm font-medium text-neutral-500 dark:text-neutral-400">Serie diaria</h2>
-        <table className="w-full min-w-[560px] text-left text-sm">
-          <thead className="text-neutral-500 dark:text-neutral-400">
+      <section className="pah-card overflow-x-auto p-5">
+        <h2 className="pah-card-title mb-3">Serie diaria</h2>
+        <table className="pah-table">
+          <thead>
             <tr>
-              <th className="py-1 pr-2 font-medium">Día</th>
-              <th className="py-1 pr-2 font-medium">Trabajo</th>
-              <th className="py-1 pr-2 font-medium">Visitas</th>
-              <th className="py-1 pr-2 font-medium">Clima casa</th>
-              <th className="py-1 pr-2 font-medium">Producción</th>
-              <th className="py-1 font-medium">Calidad</th>
+              <th>Día</th>
+              <th>Trabajo</th>
+              <th>Visitas</th>
+              <th>Clima casa</th>
+              <th>Producción</th>
+              <th>Calidad</th>
             </tr>
           </thead>
           <tbody>
             {days.map((day) => (
-              <tr key={day.date} className="border-t border-neutral-100 dark:border-neutral-700">
-                <td className="py-1.5 pr-2">{formatDay(day.date)}</td>
-                <td className="py-1.5 pr-2">
+              <tr key={day.date}>
+                <td className="font-medium">{formatDay(day.date)}</td>
+                <td>
                   {day.activity.office === null && day.activity.remote_work === null
                     ? 'desconocido'
                     : [
@@ -110,14 +112,15 @@ export function HomePage() {
                         .filter(Boolean)
                         .join(' + ') || 'sin actividad observada'}
                 </td>
-                <td className="py-1.5 pr-2">{day.visits.confirmed ?? 0}</td>
-                <td className="py-1.5 pr-2">{formatSeconds(day.climate.any_on_seconds)}</td>
-                <td className="py-1.5 pr-2">{formatNumber(day.energy?.production_kwh ?? null, 2, 'kWh')}</td>
-                <td className="py-1.5">{formatQuality(day.activity.quality)}</td>
+                <td>{day.visits.confirmed ?? 0}</td>
+                <td>{formatSeconds(day.climate.any_on_seconds)}</td>
+                <td>{formatNumber(day.energy?.production_kwh ?? null, 2, 'kWh')}</td>
+                <td className="text-neutral-500 dark:text-neutral-400">{day.activity.quality.join(' · ')}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        {days.length > 0 && <QualityBadge quality={days[0].climate.quality} />}
       </section>
     </div>
   )

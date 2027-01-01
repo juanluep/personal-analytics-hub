@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getJson } from '../api/client'
+import { PageHeader } from '../components/Card'
 
 interface SettingsPayload {
   app_env: string
@@ -47,13 +48,17 @@ export function SettingsPage() {
   ]
 
   return (
-    <div className="space-y-4">
-      <table className="w-full text-left text-sm">
+    <div className="space-y-5">
+      <PageHeader
+        title="Ajustes"
+        description="Configuración vigente, de solo lectura y sin secretos."
+      />
+      <table className="pah-table">
         <tbody>
           {rows.map(([label, value]) => (
-            <tr key={label} className="border-t border-neutral-100 dark:border-neutral-700">
-              <td className="py-2 pr-4 text-neutral-500 dark:text-neutral-400">{label}</td>
-              <td className="py-2">{value}</td>
+            <tr key={label} className="">
+              <td className="text-neutral-500 dark:text-neutral-400">{label}</td>
+              <td >{value}</td>
             </tr>
           ))}
         </tbody>

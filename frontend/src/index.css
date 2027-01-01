@@ -1,2 +1,98 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
+
+/* PAH: estilos base del panel (fase 5, revisión visual 1/1/2027) */
+
+@theme {
+  --font-sans:
+    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  /* Tarjetas */
+  .pah-card {
+    @apply rounded-2xl border border-neutral-200/80 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:border-neutral-700/60 dark:bg-neutral-800;
+  }
+  .pah-card-title {
+    @apply text-[0.7rem] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500;
+  }
+  .pah-card-value {
+    @apply mt-1 text-2xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-50;
+  }
+  .pah-card-detail {
+    @apply mt-1 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300;
+  }
+
+  /* Botones */
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-neutral-900 text-white hover:bg-neutral-700 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-white;
+  }
+  .btn-confirm {
+    @apply bg-emerald-600 text-white hover:bg-emerald-500;
+  }
+  .btn-ghost {
+    @apply border border-neutral-300 text-neutral-700 hover:bg-neutral-100 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-700;
+  }
+
+  /* Formularios */
+  .input {
+    @apply w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm shadow-inner outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-500/30 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100;
+  }
+  .label {
+    @apply block text-sm font-medium text-neutral-700 dark:text-neutral-300;
+  }
+
+  /* Badges de calidad (texto + color, nunca solo color) */
+  .badge {
+    @apply mt-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-[0.7rem] font-medium;
+  }
+  .badge-missing {
+    @apply bg-neutral-100 text-neutral-600 dark:bg-neutral-700 dark:text-neutral-300;
+  }
+  .badge-invalid {
+    @apply bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200;
+  }
+  .badge-warn {
+    @apply bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200;
+  }
+  .badge-ok {
+    @apply bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200;
+  }
+
+  /* Tablas */
+  .pah-table {
+    @apply w-full text-left text-sm;
+  }
+  .pah-table thead th {
+    @apply py-2 pr-3 text-[0.7rem] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500;
+  }
+  .pah-table tbody tr {
+    @apply border-t border-neutral-100 transition-colors hover:bg-neutral-50 dark:border-neutral-700/60 dark:hover:bg-neutral-800/60;
+  }
+  .pah-table td {
+    @apply py-2.5 pr-3 align-middle;
+  }
+
+  /* Navegación */
+  .nav-link {
+    @apply whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-700;
+  }
+  .nav-link-active {
+    @apply bg-neutral-900 text-white hover:bg-neutral-900 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-100;
+  }
+
+  /* Chip de filtro */
+  .chip {
+    @apply rounded-xl border border-neutral-300 px-3.5 py-2 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-neutral-600 dark:text-neutral-300 dark:hover:bg-neutral-700;
+  }
+  .chip-active {
+    @apply border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-900 dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-100;
+  }
+}

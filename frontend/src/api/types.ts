@@ -46,6 +46,17 @@ export interface ActivityDay {
   updated_at: string | null
 }
 
+export interface PlaceItem {
+  id: number
+  name: string
+  category: string | null
+  latitude: number | null
+  longitude: number | null
+  source: string
+  active: boolean
+  created_at: string | null
+}
+
 export interface VisitCandidate {
   place_id: number
   name: string | null

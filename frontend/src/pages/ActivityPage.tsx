@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, getJson, mutate } from '../api/client'
 import type { ActivityDay } from '../api/types'
-import { Card, EmptyState } from '../components/Card'
+import { Card, EmptyState, PageHeader } from '../components/Card'
 import { PeriodSelector, periodToRange, type PeriodKey } from '../components/PeriodSelector'
 import { exportJson, exportRowsCsv } from '../export'
 import { formatDay, formatQuality, formatTriState } from '../format'
@@ -50,7 +50,11 @@ export function ActivityPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <PageHeader
+        title="Actividad"
+        description="Clasificación diaria de oficina, teletrabajo y Pilates, con corrección manual. Sin horas laborales."
+      />
       <PeriodSelector />
       {message && (
         <p role="alert" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-900/40 dark:text-amber-100">
@@ -61,7 +65,7 @@ export function ActivityPage() {
         <p className="text-sm text-neutral-500 dark:text-neutral-400">Días sin datos: {missing.join(', ')}</p>
       )}
       {loaded && days.length === 0 && <EmptyState message="Sin datos de actividad en el periodo." />}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() =>
@@ -79,42 +83,42 @@ export function ActivityPage() {
               ]),
             )
           }
-          className="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm dark:border-neutral-600"
+          className="btn btn-ghost"
         >
           Exportar CSV
         </button>
         <button
           type="button"
           onClick={() => exportJson('actividad.json', days)}
-          className="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm dark:border-neutral-600"
+          className="btn btn-ghost"
         >
           Exportar JSON
         </button>
       </div>
       <section className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-left text-sm">
+        <table className="pah-table min-w-[640px]">
           <thead className="text-neutral-500 dark:text-neutral-400">
             <tr>
-              <th className="py-1 pr-2 font-medium">Día</th>
-              <th className="py-1 pr-2 font-medium">Oficina</th>
-              <th className="py-1 pr-2 font-medium">Teletrabajo</th>
-              <th className="py-1 pr-2 font-medium">Pilates</th>
-              <th className="py-1 pr-2 font-medium">Calidad</th>
+              <th>Día</th>
+              <th>Oficina</th>
+              <th>Teletrabajo</th>
+              <th>Pilates</th>
+              <th>Calidad</th>
               <th className="py-1 font-medium">Acciones</th>
             </tr>
           </thead>
           <tbody>
             {days.map((day) => (
-              <tr key={day.date} className="border-t border-neutral-100 dark:border-neutral-700">
-                <td className="py-1.5 pr-2">{formatDay(day.date)}</td>
-                <td className="py-1.5 pr-2">{formatTriState(day.office)}</td>
-                <td className="py-1.5 pr-2">{formatTriState(day.remote_work)}</td>
-                <td className="py-1.5 pr-2">
+              <tr key={day.date} className="">
+                <td className="font-medium">{formatDay(day.date)}</td>
+                <td className="font-medium">{formatTriState(day.office)}</td>
+                <td className="font-medium">{formatTriState(day.remote_work)}</td>
+                <td className="font-medium">
                   {formatTriState(day.pilates)}
                   {day.pilates_sessions ? ` (${day.pilates_sessions})` : ''}
                 </td>
-                <td className="py-1.5 pr-2">{formatQuality(day.quality)}</td>
-                <td className="py-1.5">
+                <td className="font-medium">{formatQuality(day.quality)}</td>
+                <td >
                   {editing?.date === day.date ? (
                     <span className="flex flex-wrap gap-1">
                       <button

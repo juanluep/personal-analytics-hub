@@ -3,7 +3,7 @@ import type { EChartsOption } from 'echarts'
 import { getJson } from '../api/client'
 import type { WeatherDay } from '../api/types'
 import { Chart } from '../components/Chart'
-import { EmptyState } from '../components/Card'
+import { EmptyState, PageHeader } from '../components/Card'
 import { PeriodSelector, periodToRange, type PeriodKey } from '../components/PeriodSelector'
 import { formatNumber } from '../format'
 
@@ -60,7 +60,11 @@ export function WeatherPage() {
   ).length
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <PageHeader
+        title="Clima"
+        description="Series diarias de Sevilla con su procedencia: observación de estación cuando exista, reanálisis etiquetado."
+      />
       <PeriodSelector />
       <p className="text-sm text-neutral-500 dark:text-neutral-400">
         Fuente preferente: estación ({observed} días) frente a reanálisis ({reanalysis} días).
@@ -68,37 +72,37 @@ export function WeatherPage() {
         {missing.length > 0 && ` Días sin datos: ${missing.join(', ')}.`}
       </p>
       {loaded && days.every((day) => !day.weather) && <EmptyState message="Sin datos meteorológicos." />}
-      <section className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-800">
+      <section className="pah-card p-5">
         <h3 className="text-sm font-medium text-neutral-500 dark:text-neutral-400">Temperaturas</h3>
         <Chart option={tempsOption} />
       </section>
-      <section className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-800">
+      <section className="pah-card p-5">
         <h3 className="text-sm font-medium text-neutral-500 dark:text-neutral-400">Lluvia</h3>
         <Chart option={rainOption} />
       </section>
       <section className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-left text-sm">
+        <table className="pah-table min-w-[560px]">
           <thead className="text-neutral-500 dark:text-neutral-400">
             <tr>
-              <th className="py-1 pr-2 font-medium">Día</th>
-              <th className="py-1 pr-2 font-medium">Media</th>
-              <th className="py-1 pr-2 font-medium">Máx/Mín</th>
-              <th className="py-1 pr-2 font-medium">Lluvia</th>
-              <th className="py-1 pr-2 font-medium">Sol</th>
+              <th>Día</th>
+              <th>Media</th>
+              <th>Máx/Mín</th>
+              <th>Lluvia</th>
+              <th>Sol</th>
               <th className="py-1 font-medium">Fuente</th>
             </tr>
           </thead>
           <tbody>
             {days.map((day) => (
-              <tr key={day.date} className="border-t border-neutral-100 dark:border-neutral-700">
-                <td className="py-1.5 pr-2">{day.date}</td>
-                <td className="py-1.5 pr-2">{formatNumber(day.weather?.mean_c ?? null, 1, '°C')}</td>
-                <td className="py-1.5 pr-2">
+              <tr key={day.date} className="">
+                <td className="font-medium">{day.date}</td>
+                <td className="font-medium">{formatNumber(day.weather?.mean_c ?? null, 1, '°C')}</td>
+                <td className="font-medium">
                   {formatNumber(day.weather?.max_c ?? null, 1)} / {formatNumber(day.weather?.min_c ?? null, 1)}
                 </td>
-                <td className="py-1.5 pr-2">{formatNumber(day.weather?.precipitation_mm ?? null, 1, 'mm')}</td>
-                <td className="py-1.5 pr-2">{formatNumber(day.weather?.sunshine_hours ?? null, 1, 'h')}</td>
-                <td className="py-1.5">
+                <td className="font-medium">{formatNumber(day.weather?.precipitation_mm ?? null, 1, 'mm')}</td>
+                <td className="font-medium">{formatNumber(day.weather?.sunshine_hours ?? null, 1, 'h')}</td>
+                <td >
                   {day.weather
                     ? `${day.weather.provider} (${day.weather.dataset === 'station_observation' ? 'estación' : 'reanálisis'})`
                     : '—'}
