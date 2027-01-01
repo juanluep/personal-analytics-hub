@@ -122,8 +122,9 @@ export function Layout() {
 
   return (
     <div className="flex min-h-screen bg-surface text-ink">
-      {/* Barra lateral de escritorio (docs/design.md 3.1) */}
-      <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-line bg-card p-4 lg:flex">
+      {/* Barra lateral de escritorio (docs/design.md 3.1): fija a la vista,
+          el pie queda siempre visible aunque la página sea larga */}
+      <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-line bg-card p-4 lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto">
         <div>
           <div className="flex items-center gap-3 px-2 py-2">
             <span
