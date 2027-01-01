@@ -79,6 +79,38 @@ Notas:
 - La sección `personal` (GPS/zonas) está excluida del allowlist de ingesta; Kiosk está desactivado por defecto (`HA_KIOSK_ENABLED=false`).
 - Sin autorización explícita no se contacta HA real ni se ejecuta nada en el VPS.
 
+## Despliegue en el VPS (fase 7)
+
+~~~sh
+# En el VPS, clonar y desplegar (solo PAH, nunca Odoo):
+cd /opt/stacks
+git clone https://github.com/juanluep/personal-analytics-hub.git
+cd personal-analytics-hub
+cp .env.production.example .env
+# Editar .env con los secretos reales (chmod 600 .env)
+./scripts/deploy.sh
+
+# Backup inicial (con cron diario a las 05:15):
+./scripts/backup.sh
+crontab -e  # añadir: 15 5 * * * /opt/stacks/personal-analytics-hub/scripts/backup.sh
+
+# Prueba de restauración (T26):
+./scripts/restore-test.sh
+
+# Rollback si algo falla:
+./scripts/rollback.sh                # solo detener/levantar
+RESTORE_DB=true ./scripts/rollback.sh # detener + restaurar BD del último backup
+
+# Uptime Kuma: monitor HTTP a https://pah.juanlu.org/health/live (cada 60 s)
+~~~
+
+**Requisitos previos en el VPS:**
+- Red `pah_backend` creada y conectada a `postgres18`
+- Red `proxy` (Traefik) accesible desde `pah-web`
+- Docker y Compose instalados (verificado: 29.10.1 / v5.8.1)
+- `pah.juanlu.org` apuntando al VPS con registro DNS A
+- Opcional: `age` para backups cifrados + `rclone` para envío externo
+
 ## Documentación
 | Documento | Contenido |
 |---|---|

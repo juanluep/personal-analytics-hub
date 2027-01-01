@@ -111,6 +111,19 @@ Limitaciones de fase 5: Informes es placeholder hasta fase 6; Ajustes es de solo
 
 Limitaciones de fase 6: el **envío SMTP real** está desactivado hasta que el usuario configure credenciales (`SMTP_*`, `REPORT_FROM/TO`) y autorice una única prueba; la IA de narración está desactivada (`AI_ENABLED=false`) hasta que el usuario elija proveedor (recomendación: Gemini Flash vía AI Studio, capa gratuita) — el informe determinista funciona sin ella; el horario de informe es editable en BD (`app_settings`) pero la UI de edición llega con la fase 7.
 
+## Evidencia fase 7 (producción) · 1/1/2027 — preparación
+
+| Elemento | Estado | Evidencia y limitación |
+|---|---|---|
+| Dockerfiles | V | Backend: multi-stage Python 3.13 + uv, imports verificados en contenedor. Frontend: build Node 24 → Nginx 1.27 con proxy `/api` + `/health`, CSP, sin caché privada; estáticos verificados (200 en web/manifest/sw.js). |
+| compose.yaml producción | V | pah-api (healthcheck), pah-worker (solo ingesta, sin puertos), pah-web (estáticos + proxy, labels Traefik `pah.juanlu.org` con certresolver `le`); redes externas `pah_backend` + `proxy` declaradas. Validado con `config --quiet`. |
+| Scripts | V | `deploy.sh` (verifica redes → migración → build → up → health → TLS → backup inicial), `backup.sh` (pg_dump formato custom, purga previa de coordenadas, cifrado opcional con `age`, rotación 30 días, rclone externo opcional), `restore-test.sh` (T26), `rollback.sh` (detener → git checkout → rebuild → restaurar BD opcional → up; nunca toca Odoo). |
+| T26 (restauración) | V | Probado contra BD desechable local: dump de 107.786 eventos restaurado en `personal_analytics_restore_test`, recuentos verificados (state_events, energy_daily, activity_daily, visits, reports, weather_daily), BD de prueba borrada. |
+| .env.production.example | V | Plantilla completa de todos los campos necesarios en el VPS (sin secretos); documentación de despliegue en README. |
+| Aislamiento | V | Compose solo declara servicios PAH; `postgres18` se referencia por DNS de red `pah_backend`, nunca se declara como servicio; ningún comando del script toca el stack de Odoo. |
+
+**Ejecución en el VPS**: pendiente de acceso SSH (el usuario puede ejecutar `deploy.sh` o dar acceso). Requisitos verificados según docs/deployment.md: redes `pah_backend` y `proxy` existentes, PostgreSQL 18.7 en `postgres18` con BD `personal_analytics` y rol `pah_app` ya configurados.
+
 ## Estado de partida · 31/12/2026
 
 Leyenda: **V** probado con salida/captura aportada; **C** configurado, pendiente de validación funcional; **D** diseñado; **P** pendiente. No confundir disponibilidad de una entidad con precisión o cobertura.

@@ -1,0 +1,120 @@
+# Compose de PRODUCCIÓN para el VPS (docs/deployment.md).
+#
+# Requisitos previos:
+#   - Red externa pah_backend ya creada y conectada a postgres18
+#   - Red externa proxy ya existente (Traefik)
+#   - .env en /opt/stacks/personal-analytics-hub/ con los secretos
+#
+# Arrancar:    docker compose --env-file .env up -d
+# Verificar:   docker compose --env-file .env config --quiet
+# Parar:      docker compose --env-file .env down
+#
+# NUNCA ejecutar down -v ni prune (docs/deployment.md).
+
+services:
+  pah-api:
+    build: ../backend
+    container_name: pah-api
+    restart: unless-stopped
+    networks:
+      - pah_backend
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Madrid}
+      DB_HOST: postgres18
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-personal_analytics}
+      DB_USER: ${DB_USER:-pah_app}
+      DB_PASSWORD: ${DB_PASSWORD}
+      HA_URL: ${HA_URL}
+      HA_TOKEN: ${HA_TOKEN}
+      HA_VERIFY_TLS: ${HA_VERIFY_TLS:-true}
+      HA_ENTITY_MAP: ${HA_ENTITY_MAP:-config/entities.example.json}
+      HA_POLL_SECONDS: ${HA_POLL_SECONDS:-60}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      AEMET_API_KEY: ${AEMET_API_KEY:-}
+      AEMET_STATION_ID: ${AEMET_STATION_ID:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      REPORT_FROM: ${REPORT_FROM:-}
+      REPORT_TO: ${REPORT_TO:-}
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+    volumes:
+      - ../config:/app/config:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8901/health/live', timeout=5)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  pah-worker:
+    build: ../backend
+    container_name: pah-worker
+    restart: unless-stopped
+    networks:
+      - pah_backend
+    command: ["python", "-m", "app.cli", "run-worker"]
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Madrid}
+      DB_HOST: postgres18
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-personal_analytics}
+      DB_USER: ${DB_USER:-pah_app}
+      DB_PASSWORD: ${DB_PASSWORD}
+      HA_URL: ${HA_URL}
+      HA_TOKEN: ${HA_TOKEN}
+      HA_VERIFY_TLS: ${HA_VERIFY_TLS:-true}
+      HA_ENTITY_MAP: ${HA_ENTITY_MAP:-config/entities.example.json}
+      HA_POLL_SECONDS: ${HA_POLL_SECONDS:-60}
+      HA_BACKFILL_DAYS: ${HA_BACKFILL_DAYS:-7}
+      LOCATION_RETENTION_DAYS: ${LOCATION_RETENTION_DAYS:-7}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      AEMET_API_KEY: ${AEMET_API_KEY:-}
+      AEMET_STATION_ID: ${AEMET_STATION_ID:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      REPORT_FROM: ${REPORT_FROM:-}
+      REPORT_TO: ${REPORT_TO:-}
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+    volumes:
+      - ../config:/app/config:ro
+    depends_on:
+      pah-api:
+        condition: service_healthy
+
+  pah-web:
+    build: ../frontend
+    container_name: pah-web
+    restart: unless-stopped
+    networks:
+      - pah_backend
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.pah.rule=Host(`${PAH_DOMAIN:-pah.juanlu.org}`)
+      - traefik.http.routers.pah.entrypoints=websecure
+      - traefik.http.routers.pah.tls=true
+      - traefik.http.routers.pah.tls.certresolver=${TRAEFIK_CERTRESOLVER:-le}
+      - traefik.http.services.pah.loadbalancer.server.port=80
+    depends_on:
+      pah-api:
+        condition: service_healthy
+
+networks:
+  pah_backend:
+    external: true
+    name: pah_backend
+  proxy:
+    external: true
