@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app.api.deps import SESSION_COOKIE, SESSION_TTL_SECONDS, get_db, require_csrf
+from app.api.deps import SESSION_COOKIE, SESSION_TTL_SECONDS, get_db, get_user_session, require_csrf
 from app.api.exceptions import ApiError
 from app.api.rate_limit import LoginRateLimiter
 from app.models import User, UserSession
@@ -98,3 +98,22 @@ async def logout(
     await db.commit()
     response.delete_cookie(SESSION_COOKIE)
     return {"status": "logged_out"}
+
+
+@router.get("/session")
+async def current_session(
+    db: Depends = Depends(get_db),
+    session: Depends = Depends(get_user_session),
+) -> dict:
+    """Sesión vigente: permite recargar la SPA sin re-login.
+
+    El token CSRF se devuelve solo a una petición ya autenticada con la
+    cookie HttpOnly (SameSite la protege de envíos cruzados).
+    """
+    stmt = select(User).where(User.id == session.user_id)
+    user = (await db.execute(stmt)).scalar_one()
+    return {
+        "username": user.username,
+        "csrf_token": session.csrf_token,
+        "expires_at": session.expires_at.isoformat(),
+    }

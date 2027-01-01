@@ -37,13 +37,21 @@ class AnalyticsKeys:
     solar_total: str
     grid_import_total: str
     grid_export_total: str
+    solar_power: str
+    grid_power: str
     kiosk_day_energy: str | None
     helper_daily: dict[str, str]  # import/export/production -> entity_id
     climate: dict[str, EquipmentKeys]  # equipo -> claves
     activity: ActivityKeys
 
     def all_entity_ids(self) -> list[str]:
-        ids = [self.solar_total, self.grid_import_total, self.grid_export_total]
+        ids = [
+            self.solar_total,
+            self.grid_import_total,
+            self.grid_export_total,
+            self.solar_power,
+            self.grid_power,
+        ]
         ids.extend(self.helper_daily.values())
         for equipment in self.climate.values():
             ids.extend((equipment.mode, equipment.counter))
@@ -93,6 +101,8 @@ def load_analytics_keys(map_path: str | Path) -> AnalyticsKeys:
         solar_total=energy["solar_total"]["id"],
         grid_import_total=energy["grid_import_total"]["id"],
         grid_export_total=energy["grid_export_total"]["id"],
+        solar_power=energy["solar_power"]["id"],
+        grid_power=energy["grid_power"]["id"],
         kiosk_day_energy=kiosk_day,
         helper_daily=helper_daily,
         climate=climate,
