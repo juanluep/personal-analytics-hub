@@ -1,64 +1,116 @@
 import type { ReactNode } from 'react'
 
-/** Tarjeta base responsive desde 360 px (docs/dashboard.md). */
+/** Componentes del sistema Nordic Telemetry (docs/design.md, sección 4). */
+
+/** Tarjeta estándar: blanca, borde 1px #C4C5D5, sin sombra. */
 export function Card({
   title,
-  value,
-  detail,
-  quality,
+  icon,
   children,
   className = '',
 }: {
   title: string
-  value?: ReactNode
-  detail?: ReactNode
-  quality?: string[]
-  children?: ReactNode
+  icon?: string
+  children: ReactNode
   className?: string
 }) {
   return (
-    <section className={`pah-card p-5 ${className}`}>
-      <h3 className="pah-card-title">{title}</h3>
-      {value !== undefined && <p className="pah-card-value">{value}</p>}
-      {detail && <p className="pah-card-detail">{detail}</p>}
-      {quality && quality.length > 0 && <QualityBadge quality={quality} />}
+    <section className={`card-outlined ${className}`}>
+      <header className="card-header">
+        <h3 className="card-title">{title}</h3>
+        {icon && (
+          <span className="material-symbols-outlined text-ink-variant" aria-hidden="true">
+            {icon}
+          </span>
+        )}
+      </header>
       {children}
     </section>
   )
 }
 
-/** Calidad visible como texto, no solo por color (accesibilidad). */
-export function QualityBadge({ quality }: { quality: string[] }) {
+/** KPI: valor grande tabular + etiqueta + detalle y pill de calidad opcional. */
+export function KpiCard({
+  label,
+  value,
+  detail,
+  quality,
+  icon,
+  accent,
+  className = '',
+}: {
+  label: string
+  value: ReactNode
+  detail?: ReactNode
+  quality?: string[]
+  icon?: string
+  accent?: 'solar' | 'primary' | 'success'
+  className?: string
+}) {
+  const accentClass =
+    accent === 'solar' ? 'text-solar' : accent === 'success' ? 'text-success' : accent === 'primary' ? 'text-primary' : 'text-ink'
+  return (
+    <section className={`card-outlined ${className}`}>
+      <header className="card-header">
+        <h3 className="card-title">{label}</h3>
+        {icon && (
+          <span className={`material-symbols-outlined ${accentClass}`} aria-hidden="true">
+            {icon}
+          </span>
+        )}
+      </header>
+      <p className={`type-display ${accentClass}`}>{value}</p>
+      {detail && <p className="type-body text-ink-variant">{detail}</p>}
+      {quality && <QualityPill quality={quality} />}
+    </section>
+  )
+}
+
+/** Insignias de calidad: pill discreta al pie (docs/design.md, regla 4). */
+export function QualityPill({ quality }: { quality: string[] }) {
+  if (!quality.length) return null
   const label = quality.join(' · ')
   const tone = quality.includes('missing')
-    ? 'badge-missing'
+    ? 'pill-missing'
     : quality.includes('invalid')
-      ? 'badge-invalid'
+      ? 'pill-missing'
       : quality.some((flag) => ['partial', 'provisional', 'estimated'].includes(flag))
-        ? 'badge-warn'
-        : 'badge-ok'
-  return <span className={`badge ${tone}`}>{label}</span>
+        ? 'pill-warn'
+        : 'pill-ok'
+  return <span className={`pill ${tone}`}>{label}</span>
 }
 
 /** Estado vacío explícito: la ausencia nunca se disfraza de cero. */
 export function EmptyState({ message }: { message: string }) {
   return (
-    <div className="rounded-2xl border border-dashed border-neutral-300 bg-white/50 p-8 text-center dark:border-neutral-600 dark:bg-neutral-800/50">
-      <p className="text-sm text-neutral-500 dark:text-neutral-400">{message}</p>
+    <div className="rounded-[12px] border border-dashed border-line bg-card/60 p-8 text-center">
+      <p className="type-body text-ink-variant">{message}</p>
     </div>
   )
 }
 
-/** Cabecera de página con título y descripción. */
-export function PageHeader({ title, description }: { title: string; description?: string }) {
+/** Cabecera de página: título + subtítulo + controles a la derecha. */
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: string
+  description?: string
+  actions?: ReactNode
+}) {
   return (
-    <header className="mb-5">
-      <h1 className="text-xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-50">
-        {title}
-      </h1>
-      {description && (
-        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">{description}</p>
-      )}
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="type-headline">{title}</h1>
+        {description && <p className="type-body text-ink-variant">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   )
+}
+
+/** Pozo interior para sub-métricas sin bordes adicionales. */
+export function InsetWell({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <div className={`inset-well ${className}`}>{children}</div>
 }

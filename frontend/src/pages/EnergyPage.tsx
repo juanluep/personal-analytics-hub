@@ -3,13 +3,13 @@ import type { EChartsOption } from 'echarts'
 import { getJson, isOfflineError } from '../api/client'
 import type { ClimateDay, EnergyDay, PowerPoint } from '../api/types'
 import { Chart } from '../components/Chart'
-import { EmptyState, PageHeader, QualityBadge } from '../components/Card'
+import { Card, EmptyState, InsetWell, KpiCard, PageHeader, QualityPill } from '../components/Card'
 import { PeriodSelector, periodToRange, type PeriodKey } from '../components/PeriodSelector'
-import { formatSeconds } from '../format'
+import { formatNumber, formatSeconds } from '../format'
 
-const PALETTE = ['#f59e0b', '#0284c7', '#059669', '#7c3aed', '#dc2626']
+const PALETTE = { solar: '#D97706', primary: '#00288E', success: '#006A61', neutral: '#757684' }
 
-/** Energía: líneas de potencia W, barras diarias kWh y desglose (F05). */
+/** Energía: potencia instantánea, curva solar/red y desglose de flujo (F05). */
 export function EnergyPage() {
   const [days, setDays] = useState<EnergyDay[]>([])
   const [climate, setClimate] = useState<ClimateDay[]>([])
@@ -34,42 +34,32 @@ export function EnergyPage() {
   }, [])
 
   const metricOf = (day: EnergyDay, key: string) => day.metrics.find((m) => m.key === key)
-
-  const energyOption = useMemo<EChartsOption>(() => {
-    const labels = days.map((day) => day.date.slice(5))
-    const series: EChartsOption['series'] = [
-      'production_kwh',
-      'import_kwh',
-      'export_kwh',
-      'home_kwh',
-    ].map((key, index) => ({
-      name: ['Producción', 'Importación', 'Exportación', 'Consumo'][index],
-      type: 'bar',
-      itemStyle: { borderRadius: [4, 4, 0, 0] },
-      data: days.map((day) => metricOf(day, key)?.value ?? null),
-    }))
+  const totals = useMemo(() => {
+    const sum = (key: string) =>
+      days.reduce((total, day) => total + (metricOf(day, key)?.value ?? 0), 0)
     return {
-      color: PALETTE,
-      tooltip: { trigger: 'axis' },
-      legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8 },
-      grid: { left: 48, right: 16, top: 24, bottom: 48 },
-      xAxis: { type: 'category', data: labels, axisTick: { show: false } },
-      yAxis: { type: 'value', name: 'kWh', splitLine: { lineStyle: { opacity: 0.25 } } },
-      series,
+      production: sum('production_kwh'),
+      home: sum('home_kwh'),
+      selfConsumedPct:
+        metricOf(days.at(-1) ?? ({ date: '', metrics: [] } as EnergyDay), 'self_consumption_pct')?.value ?? null,
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [days])
 
   const powerOption = useMemo<EChartsOption>(() => {
     const series = power?.series ?? []
-    const labels = series.map((point) => point.t.slice(11, 16))
     return {
-      color: PALETTE,
+      color: [PALETTE.solar, PALETTE.primary, PALETTE.success, PALETTE.neutral],
       tooltip: { trigger: 'axis' },
-      legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8 },
+      legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { fontSize: 12 } },
       grid: { left: 56, right: 16, top: 24, bottom: 48 },
-      xAxis: { type: 'category', data: labels, axisTick: { show: false } },
-      yAxis: { type: 'value', name: 'W', splitLine: { lineStyle: { opacity: 0.25 } } },
+      xAxis: {
+        type: 'category',
+        data: series.map((point) => point.t.slice(11, 16)),
+        axisTick: { show: false },
+        axisLine: { lineStyle: { color: '#C4C5D5' } },
+      },
+      yAxis: { type: 'value', name: 'W', splitLine: { lineStyle: { color: '#C4C5D5', opacity: 0.5 } } },
       series: [
         { name: 'Solar', type: 'line', smooth: true, showSymbol: false, data: series.map((p) => p.solar_w) },
         { name: 'Importación', type: 'line', smooth: true, showSymbol: false, data: series.map((p) => p.import_w) },
@@ -79,76 +69,214 @@ export function EnergyPage() {
     }
   }, [power])
 
-  const lastWithEnergy = [...days].reverse().find((day) => day.metrics.length > 0)
-  const pct = lastWithEnergy
-    ? metricOf(lastWithEnergy, 'self_consumption_pct')?.value ?? null
-    : null
+  const dailyOption = useMemo<EChartsOption>(() => {
+    return {
+      color: [PALETTE.solar, PALETTE.primary, PALETTE.success],
+      tooltip: { trigger: 'axis' },
+      legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { fontSize: 12 } },
+      grid: { left: 48, right: 16, top: 24, bottom: 48 },
+      xAxis: {
+        type: 'category',
+        data: days.map((day) => day.date.slice(5)),
+        axisTick: { show: false },
+        axisLine: { lineStyle: { color: '#C4C5D5' } },
+      },
+      yAxis: { type: 'value', name: 'kWh', splitLine: { lineStyle: { color: '#C4C5D5', opacity: 0.5 } } },
+      series: [
+        {
+          name: 'Solar',
+          type: 'bar',
+          itemStyle: { borderRadius: [4, 4, 0, 0] },
+          data: days.map((day) => metricOf(day, 'production_kwh')?.value ?? null),
+        },
+        {
+          name: 'Consumo',
+          type: 'bar',
+          itemStyle: { borderRadius: [4, 4, 0, 0] },
+          data: days.map((day) => metricOf(day, 'home_kwh')?.value ?? null),
+        },
+        {
+          name: 'Exportación',
+          type: 'bar',
+          itemStyle: { borderRadius: [4, 4, 0, 0] },
+          data: days.map((day) => metricOf(day, 'export_kwh')?.value ?? null),
+        },
+      ],
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [days])
+
+  const flowScale = Math.max(
+    totals.production,
+    days.reduce((total, day) => total + (metricOf(day, 'import_kwh')?.value ?? 0), 0),
+    days.reduce((total, day) => total + (metricOf(day, 'export_kwh')?.value ?? 0), 0),
+    1,
+  )
+  const flowRow = (label: string, value: number, color: string) => (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between">
+        <span className="type-body text-ink-variant">{label}</span>
+        <span className="type-mono">{formatNumber(value, 2, 'kWh')}</span>
+      </div>
+      <div className="h-2 rounded-full bg-well-strong">
+        <div
+          className="h-2 rounded-full"
+          style={{ width: `${Math.min(100, (value / flowScale) * 100)}%`, backgroundColor: color }}
+          aria-hidden="true"
+        />
+      </div>
+    </div>
+  )
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Energía"
-        description="Potencia instantánea, energía diaria y balance solar/red/casa. El compresor no se valida aún."
+        description="Solar, red y consumo. El compresor no se valida aún (F04)."
+        actions={<PeriodSelector />}
       />
-      <PeriodSelector />
       {error && <EmptyState message={error} />}
-      {power?.now && (
-        <section className="pah-card p-5">
-          <h3 className="pah-card-title">Potencia instantánea</h3>
-          <p className="pah-card-value !text-lg">
-            Hogar {power.now.home_w} W · Solar {power.now.solar_w} W ·{' '}
-            {power.now.import_w > 0
-              ? `importando ${power.now.import_w} W`
-              : `exportando ${power.now.export_w} W`}
-          </p>
-          {power.series.length > 1 ? (
-            <Chart option={powerOption} />
+
+      {/* Fila 1: 4 KPIs */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <KpiCard
+          label="Potencia instantánea"
+          value={power?.now ? `${power.now.home_w}` : '—'}
+          detail={
+            power?.now
+              ? `W en hogar · solar ${power.now.solar_w} W · ${
+                  power.now.import_w > 0 ? `importando ${power.now.import_w} W` : `exportando ${power.now.export_w} W`
+                }`
+              : 'sin muestras recientes'
+          }
+          icon="bolt"
+          accent="primary"
+          className="text-[28px]!"
+        />
+        <KpiCard
+          label="Producción solar"
+          value={formatNumber(totals.production, 2, 'kWh')}
+          detail="acumulado del periodo"
+          icon="solar_power"
+          accent="solar"
+          className="text-[28px]!"
+        />
+        <KpiCard
+          label="Consumo total"
+          value={formatNumber(totals.home, 2, 'kWh')}
+          detail="hogar en el periodo"
+          icon="home"
+          accent="primary"
+          className="text-[28px]!"
+        />
+        <KpiCard
+          label="Autoconsumo"
+          value={formatNumber(totals.selfConsumedPct, 2, '%')}
+          detail="último día con datos"
+          icon="recycling"
+          accent="success"
+          className="text-[28px]!"
+        />
+      </div>
+
+      {/* Fila 2: curva (8 cols) + desglose de flujo (4 cols) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <Card title="Curva de potencia (2 h)" icon="monitoring" className="lg:col-span-8">
+          {power && power.series.length > 1 ? (
+            <Chart option={powerOption} height={260} />
           ) : (
-            <p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">
-              Sin suficientes muestras recientes para la gráfica.
-            </p>
+            <EmptyState message="Sin muestras suficientes de potencia instantánea." />
           )}
-        </section>
-      )}
-      <section className="pah-card p-5">
-        <h3 className="pah-card-title">Energía diaria</h3>
+        </Card>
+        <Card title="Desglose de flujo" icon="swap_vert" className="lg:col-span-4">
+          <InsetWell className="flex flex-col gap-4">
+            {flowRow(
+              'Importación de red',
+              days.reduce((total, day) => total + (metricOf(day, 'import_kwh')?.value ?? 0), 0),
+              PALETTE.primary,
+            )}
+            {flowRow(
+              'Exportación',
+              days.reduce((total, day) => total + (metricOf(day, 'export_kwh')?.value ?? 0), 0),
+              PALETTE.success,
+            )}
+            {flowRow('Producción solar', totals.production, PALETTE.solar)}
+          </InsetWell>
+          <div className="flex flex-col gap-2">
+            <span className="type-subtitle">Climatización por equipo</span>
+            {Array.from(
+              climate
+                .flatMap((day) => day.equipments)
+                .reduce<Map<string, number>>((map, item) => {
+                  map.set(item.key, (map.get(item.key) ?? 0) + (item.on_seconds ?? 0))
+                  return map
+                }, new Map<string, number>())
+                .entries(),
+            ).map(([key, seconds]) => (
+              <div key={key} className="flex items-baseline justify-between">
+                <span className="type-body capitalize text-ink-variant">{key}</span>
+                <span className="type-mono">{formatSeconds(seconds)}</span>
+              </div>
+            ))}
+          </div>
+          <QualityPill quality={metricOf(days.at(-1) ?? ({ date: '', metrics: [] } as EnergyDay), 'production_kwh')?.quality ?? ['missing']} />
+        </Card>
+      </div>
+
+      {/* Serie diaria en barras */}
+      <Card title="Serie diaria" icon="bar_chart">
         {days.some((day) => day.metrics.length > 0) ? (
-          <Chart option={energyOption} />
+          <Chart option={dailyOption} height={240} />
         ) : (
-          <EmptyState message="Sin datos de energía." />
+          <EmptyState message="Sin datos de energía en el periodo." />
         )}
-      </section>
-      {lastWithEnergy && pct !== null && (
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="pah-card p-5">
-            <h3 className="pah-card-title">Autoconsumo</h3>
-            <p className="pah-card-value">{pct.toFixed(2)} %</p>
-            <QualityBadge quality={metricOf(lastWithEnergy, 'self_consumption_pct')?.quality ?? []} />
-          </div>
-          <div className="pah-card p-5">
-            <h3 className="pah-card-title">Climatización</h3>
-            <ul className="mt-2 space-y-1.5 text-sm">
-              {Array.from(
-                climate
-                  .flatMap((day) => day.equipments)
-                  .reduce<Map<string, number>>((map, item) => {
-                    map.set(item.key, (map.get(item.key) ?? 0) + (item.on_seconds ?? 0))
-                    return map
-                  }, new Map<string, number>())
-                  .entries(),
-              ).map(([key, seconds]) => (
-                <li key={key} className="flex justify-between gap-2">
-                  <span className="capitalize">{key}</span>
-                  <span>{formatSeconds(seconds)}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
-              Tiempo de compresor no disponible hasta validación física.
-            </p>
-          </div>
-        </section>
-      )}
+      </Card>
+
+      {/* Fila 3: serie diaria en tabla */}
+      <Card title="Serie diaria de energía" icon="table_chart" className="overflow-x-auto">
+        <table className="table-standard min-w-[640px]">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th className="text-right">Solar (kWh)</th>
+              <th className="text-right">Consumo (kWh)</th>
+              <th className="text-right">Red (kWh)</th>
+              <th className="text-right">Autoconsumo (%)</th>
+              <th>Calidad</th>
+            </tr>
+          </thead>
+          <tbody>
+            {days.map((day) => {
+              const production = metricOf(day, 'production_kwh')
+              const home = metricOf(day, 'home_kwh')
+              const gridImport = metricOf(day, 'import_kwh')
+              const pct = metricOf(day, 'self_consumption_pct')
+              return (
+                <tr key={day.date}>
+                  <td className="type-mono">{day.date}</td>
+                  <td className="cell-numeric">{production?.value !== undefined ? production.value?.toFixed(2) : '—'}</td>
+                  <td className="cell-numeric">{home?.value !== undefined ? home.value?.toFixed(2) : '—'}</td>
+                  <td className="cell-numeric">{gridImport?.value !== undefined ? gridImport.value?.toFixed(2) : '—'}</td>
+                  <td className="cell-numeric">{pct?.value !== undefined ? pct.value?.toFixed(2) : '—'}</td>
+                  <td>
+                    {day.metrics.length > 0 ? (
+                      <span className={`pill ${(production?.quality ?? []).includes('missing') ? 'pill-missing' : 'pill-ok'}`}>
+                        {(production?.quality ?? ['ok']).join(' · ')}
+                      </span>
+                    ) : (
+                      <span className="pill pill-missing">missing</span>
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        {days.length === 0 && <EmptyState message="Sin datos de energía en el periodo." />}
+      </Card>
+      <p className="type-note text-ink-variant">
+        Las cifras ausentes se muestran como «—»: nunca se presentan como cero (F05).
+      </p>
     </div>
   )
 }

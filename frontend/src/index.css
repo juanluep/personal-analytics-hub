@@ -1,98 +1,229 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
-/* PAH: estilos base del panel (fase 5, revisión visual 1/1/2027) */
+/* PAH · Sistema «Nordic Telemetry» (docs/design.md): Architectural Flat.
+   Cero sombras; jerarquía por escalado tonal y bordes 1px #C4C5D5. */
 
 @theme {
-  --font-sans:
-    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Superficies y tinta (modo claro) */
+  --color-surface: #f8f9fb;
+  --color-card: #ffffff;
+  --color-well: #f2f4f6;
+  --color-well-strong: #eceef0;
+  --color-ink: #191c1e;
+  --color-ink-variant: #444653;
+  --color-outline: #757684;
+  --color-line: #c4c5d5;
+
+  /* Marca y semántica */
+  --color-primary: #00288e;
+  --color-primary-container: #1e40af;
+  --color-on-primary: #ffffff;
+  --color-success: #006a61;
+  --color-success-container: #b3fff3;
+  --color-on-success-container: #003732;
+  --color-solar: #d97706;
+  --color-warning-container: #ffede3;
+  --color-on-warning-container: #6e3900;
+  --color-error: #ba1a1a;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+
+  /* Tipografía */
+  --font-display: "Wix Madefor Display", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, monospace;
+
+  /* Radios */
+  --radius-card: 12px;
 }
 
 html {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Números tabulares en todo el panel (docs/design.md, regla 2) */
+body {
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Iconos Material Symbols */
+.material-symbols-outlined {
+  font-variation-settings:
+    "FILL" 0,
+    "wght" 400,
+    "GRAD" 0,
+    "opsz" 24;
+  font-size: 20px;
+  line-height: 1;
+  user-select: none;
+}
+.ms-fill .material-symbols-outlined,
+.material-symbols-outlined.ms-fill {
+  font-variation-settings:
+    "FILL" 1,
+    "wght" 400,
+    "GRAD" 0,
+    "opsz" 24;
+}
+
 @layer components {
-  /* Tarjetas */
-  .pah-card {
-    @apply rounded-2xl border border-neutral-200/80 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:border-neutral-700/60 dark:bg-neutral-800;
+  /* Tipografía de la escala */
+  .type-display {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    line-height: 42px;
+    @apply text-[36px];
   }
-  .pah-card-title {
-    @apply text-[0.7rem] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500;
+  .type-display-mobile {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.25px;
+    line-height: 34px;
+    @apply text-[28px];
   }
-  .pah-card-value {
-    @apply mt-1 text-2xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-50;
+  .type-headline {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.25px;
+    line-height: 32px;
+    @apply text-[26px];
   }
-  .pah-card-detail {
-    @apply mt-1 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300;
+  .type-section {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.1px;
+    line-height: 26px;
+    @apply text-[20px];
+  }
+  .type-title {
+    @apply text-[16px] font-semibold leading-[22px];
+  }
+  .type-subtitle {
+    @apply text-[14px] font-semibold leading-[20px];
+  }
+  .type-body {
+    @apply text-[14px] leading-[20px];
+  }
+  .type-note {
+    @apply text-[12px] leading-[16px] tracking-[0.1px];
+  }
+  .type-mono {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    @apply text-[13px] leading-[18px];
+  }
+  .type-mono-sm {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    @apply text-[12px] leading-[14px] tracking-[0.1px];
   }
 
-  /* Botones */
+  /* Tarjeta estándar: blanca, borde 1px, sin sombra */
+  .card-outlined {
+    @apply flex flex-col gap-3 rounded-[12px] border border-line bg-card p-4;
+  }
+  .card-header {
+    @apply flex items-start justify-between gap-2;
+  }
+  .card-title {
+    @apply text-[14px] font-semibold leading-5 text-ink-variant;
+  }
+
+  /* Pozo interior */
+  .inset-well {
+    @apply rounded-md bg-well p-3;
+  }
+
+  /* Insignias de calidad (mono, redondeadas) */
+  .pill {
+    font-family: var(--font-mono);
+    @apply inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium;
+  }
+  .pill-warn {
+    @apply bg-warning-container text-on-warning-container;
+  }
+  .pill-missing {
+    @apply bg-error-container text-on-error-container;
+  }
+  .pill-ok {
+    @apply bg-success-container text-on-success-container;
+  }
+  .pill-neutral {
+    @apply bg-well-strong text-ink-variant;
+  }
+  .pill-primary {
+    @apply bg-primary text-on-primary;
+  }
+
+  /* Botones planos */
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 py-2 text-[14px] font-medium transition-colors duration-[120ms] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply bg-neutral-900 text-white hover:bg-neutral-700 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-white;
+    @apply bg-primary text-on-primary hover:bg-primary-container;
   }
   .btn-confirm {
-    @apply bg-emerald-600 text-white hover:bg-emerald-500;
+    @apply bg-success text-white hover:bg-[#004a44];
   }
   .btn-ghost {
-    @apply border border-neutral-300 text-neutral-700 hover:bg-neutral-100 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-700;
+    @apply border border-line bg-card text-ink hover:bg-well;
   }
 
-  /* Formularios */
+  /* Inputs */
   .input {
-    @apply w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm shadow-inner outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-500/30 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100;
+    @apply w-full rounded-md border border-line bg-card px-3 py-2 text-[14px] text-ink outline-none transition-colors duration-[120ms] focus:border-primary placeholder:text-ink-variant/60;
   }
   .label {
-    @apply block text-sm font-medium text-neutral-700 dark:text-neutral-300;
+    @apply mb-1 block text-[12px] font-medium tracking-[0.2px] text-ink-variant;
   }
 
-  /* Badges de calidad (texto + color, nunca solo color) */
-  .badge {
-    @apply mt-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-[0.7rem] font-medium;
+  /* Control segmentado de periodo */
+  .seg {
+    @apply inline-flex rounded-md border border-line bg-well p-1;
   }
-  .badge-missing {
-    @apply bg-neutral-100 text-neutral-600 dark:bg-neutral-700 dark:text-neutral-300;
+  .seg-button {
+    @apply rounded px-3 py-1 text-[12px] font-medium tracking-[0.2px] text-ink-variant transition-colors duration-[120ms];
   }
-  .badge-invalid {
-    @apply bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200;
-  }
-  .badge-warn {
-    @apply bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200;
-  }
-  .badge-ok {
-    @apply bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200;
+  .seg-active {
+    @apply rounded border border-line bg-card text-ink;
   }
 
-  /* Tablas */
-  .pah-table {
-    @apply w-full text-left text-sm;
+  /* Tabla estándar */
+  .table-standard {
+    @apply w-full overflow-hidden rounded-[12px] border border-line bg-card text-left text-[14px];
   }
-  .pah-table thead th {
-    @apply py-2 pr-3 text-[0.7rem] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500;
+  .table-standard thead th {
+    @apply border-b border-line bg-well px-4 py-3 text-[12px] font-semibold text-ink-variant;
   }
-  .pah-table tbody tr {
-    @apply border-t border-neutral-100 transition-colors hover:bg-neutral-50 dark:border-neutral-700/60 dark:hover:bg-neutral-800/60;
+  .table-standard tbody td {
+    @apply border-b border-line px-4 py-3 last:border-b-0;
   }
-  .pah-table td {
-    @apply py-2.5 pr-3 align-middle;
+  .table-standard tbody tr {
+    @apply transition-colors duration-[120ms] hover:bg-surface;
   }
-
-  /* Navegación */
-  .nav-link {
-    @apply whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-700;
+  .table-standard tbody tr:last-child td {
+    @apply border-b-0;
   }
-  .nav-link-active {
-    @apply bg-neutral-900 text-white hover:bg-neutral-900 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-100;
+  .cell-numeric {
+    @apply text-right font-mono tabular-nums;
   }
 
-  /* Chip de filtro */
-  .chip {
-    @apply rounded-xl border border-neutral-300 px-3.5 py-2 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-neutral-600 dark:text-neutral-300 dark:hover:bg-neutral-700;
+  /* Navegación de barra lateral */
+  .nav-item {
+    @apply flex items-center gap-3 rounded-md px-3 py-2.5 text-[14px] font-medium text-ink-variant transition-colors duration-[120ms] hover:bg-well hover:text-ink;
   }
-  .chip-active {
-    @apply border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-900 dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-100;
+  .nav-item-active {
+    @apply bg-primary text-on-primary hover:bg-primary hover:text-on-primary;
+  }
+
+  /* Dock móvil */
+  .dock-item {
+    @apply flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium text-ink-variant;
+  }
+  .dock-item-active {
+    @apply text-primary;
   }
 }

@@ -1,13 +1,12 @@
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
-/** Selector de periodo: hoy/ayer/semana/mes/rango (docs/dashboard.md). */
-export type PeriodKey = 'hoy' | 'ayer' | 'semana' | 'mes' | 'rango'
+/** Control segmentado de periodo (docs/design.md 4.4). */
+export type PeriodKey = 'hoy' | 'semana' | 'mes' | 'rango'
 
 const LABELS: Record<PeriodKey, string> = {
   hoy: 'Hoy',
-  ayer: 'Ayer',
-  semana: 'Semana',
-  mes: 'Mes',
+  semana: '7 días',
+  mes: '30 días',
   rango: 'Rango',
 }
 
@@ -24,8 +23,6 @@ export function periodToRange(key: PeriodKey, params: URLSearchParams): { start:
   switch (key) {
     case 'hoy':
       return { start: isoAdd(0), end: isoAdd(0) }
-    case 'ayer':
-      return { start: isoAdd(-1), end: isoAdd(-1) }
     case 'semana':
       return { start: isoAdd(-6), end: isoAdd(0) }
     case 'mes':
@@ -38,6 +35,7 @@ export function periodToRange(key: PeriodKey, params: URLSearchParams): { start:
 export function PeriodSelector() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
+  const current = (params.get('p') as PeriodKey | null) ?? 'semana'
 
   const select = (key: PeriodKey) => {
     const { start, end } = periodToRange(key, params)
@@ -45,13 +43,14 @@ export function PeriodSelector() {
   }
 
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Selector de periodo">
+    <div className="seg" role="group" aria-label="Selector de periodo">
       {(Object.keys(LABELS) as PeriodKey[]).map((key) => (
         <button
           key={key}
           type="button"
           onClick={() => select(key)}
-          className="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:border-neutral-600 dark:hover:bg-neutral-700"
+          aria-pressed={current === key}
+          className={`seg-button ${current === key ? 'seg-active' : ''}`}
         >
           {LABELS[key]}
         </button>

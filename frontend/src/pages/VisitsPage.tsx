@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, getJson, mutate } from '../api/client'
 import type { PlaceItem, VisitItem } from '../api/types'
-import { EmptyState, PageHeader } from '../components/Card'
+import { Card, EmptyState, KpiCard, PageHeader } from '../components/Card'
 import { VisitMap } from '../components/VisitMap'
 import { exportJson, exportRowsCsv } from '../export'
 import { formatDay, formatTime, isoDaysAgo, todayIso } from '../format'
@@ -23,7 +23,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   fast_food: 'Comida rápida',
 }
 
-/** Bandeja de visitas con revisión y catálogo de locales (F03, F07). */
+/** Visitas: bandeja con revisión y catálogo de locales (F03, F07). */
 export function VisitsPage() {
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('pending')
   const [visits, setVisits] = useState<VisitItem[]>([])
@@ -36,9 +36,7 @@ export function VisitsPage() {
 
   const load = useCallback(() => {
     const { start, end } = { start: isoDaysAgo(30), end: todayIso() }
-    getJson<{ visits: VisitItem[] }>(
-      `/api/v1/visits?status=${status}&start=${start}&end=${end}&limit=100`,
-    )
+    getJson<{ visits: VisitItem[] }>(`/api/v1/visits?status=${status}&start=${start}&end=${end}&limit=100`)
       .then((payload) => {
         setVisits(payload.visits)
         setSelected((current) => payload.visits.find((v) => v.id === current?.id) ?? null)
@@ -73,7 +71,6 @@ export function VisitsPage() {
     }
   }
 
-  /** F07: crear local privado y confirmar la visita en él. */
   const createAndConfirm = async (visit: VisitItem) => {
     if (!form.name.trim()) {
       setMessage('Ponle un nombre al local antes de confirmar.')
@@ -110,253 +107,281 @@ export function VisitsPage() {
     })
   }
 
+  const pendingCount = status === 'pending' ? visits.length : undefined
+
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Visitas"
-        description="Revisa las paradas, confirma el local o descarta. Lo que confirmas alimenta el conteo de F03."
-      />
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtro por estado">
-        {STATUSES.map((item) => (
-          <button
-            key={item}
-            type="button"
-            onClick={() => setStatus(item)}
-            className={`chip ${status === item ? 'chip-active' : ''}`}
-          >
-            {STATUS_LABELS[item]}
-          </button>
-        ))}
-      </div>
-      {message && (
-        <p
-          role="alert"
-          className="rounded-xl bg-sky-50 p-3 text-sm text-sky-800 dark:bg-sky-900/40 dark:text-sky-100"
-        >
-          {message}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={() =>
-            exportRowsCsv(
-              'visitas.csv',
-              ['fecha', 'inicio', 'duración (min)', 'estado', 'confianza', 'revisión'],
-              visits.map((visit) => [
-                visit.local_date,
-                visit.started_at ? formatTime(visit.started_at) : '',
-                visit.duration_seconds ? Math.round(visit.duration_seconds / 60) : '',
-                visit.status,
-                visit.confidence,
-                visit.revision,
-              ]),
-            )
-          }
-        >
-          Exportar CSV
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={() => exportJson('visitas.json', visits)}>
-          Exportar JSON
-        </button>
-      </div>
-      {loaded && visits.length === 0 && (
-        <EmptyState message={`Sin visitas ${STATUS_LABELS[status].toLowerCase()} en los últimos 30 días.`} />
-      )}
-      <ul className="space-y-4">
-        {visits.map((visit) => (
-          <li key={visit.id} className="pah-card p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="text-base font-semibold tracking-tight">
-                {formatDay(visit.local_date)} ·{' '}
-                {visit.started_at ? formatTime(visit.started_at) : 'hora desconocida'}
-                {visit.duration_seconds ? ` (${Math.round(visit.duration_seconds / 60)} min)` : ''}
-              </p>
-              <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                {visit.status} · confianza {visit.confidence}
-                {visit.manual_override ? ' · revisada a mano' : ''}
-              </p>
-            </div>
-            {visit.excluded_zone && (
-              <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-                Solapamiento con zona «{visit.excluded_zone}»: revisar sin descartar.
-              </p>
-            )}
-            {visit.candidates.length > 0 && (
-              <ul className="mt-3 space-y-1.5 text-sm">
-                {visit.candidates.map((candidate) => (
-                  <li key={candidate.place_id} className="flex flex-wrap justify-between gap-2">
-                    <span>
-                      <span className="mr-1 text-neutral-400">#{candidate.rank}</span>
-                      {candidate.name ?? `local ${candidate.place_id}`}
-                      {candidate.category ? ` (${CATEGORY_LABELS[candidate.category] ?? candidate.category})` : ''}
-                    </span>
-                    <span className="text-neutral-500 dark:text-neutral-400">
-                      a {Math.round(candidate.distance_m)} m · puntuación {candidate.score}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {creatingFor === visit.id ? (
-              <form
-                className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-neutral-50 p-4 dark:bg-neutral-900/60 sm:grid-cols-2"
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  createAndConfirm(visit)
-                }}
+        description={
+          pendingCount !== undefined
+            ? `${pendingCount} pendientes de revisar`
+            : 'Seguimiento de lugares visitados'
+        }
+        actions={
+          <div className="seg" role="group" aria-label="Filtro por estado">
+            {STATUSES.map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setStatus(item)}
+                aria-pressed={status === item}
+                className={`seg-button ${status === item ? 'seg-active' : ''}`}
               >
-                <div className="sm:col-span-2">
-                  <label className="label" htmlFor={`name-${visit.id}`}>
-                    Nombre del local
-                  </label>
-                  <input
-                    id={`name-${visit.id}`}
-                    className="input mt-1"
-                    value={form.name}
-                    onChange={(event) => setForm({ ...form, name: event.target.value })}
-                    placeholder="p. ej. Bar Manolete"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="label" htmlFor={`category-${visit.id}`}>
-                    Categoría
-                  </label>
-                  <select
-                    id={`category-${visit.id}`}
-                    className="input mt-1"
-                    value={form.category}
-                    onChange={(event) => setForm({ ...form, category: event.target.value })}
-                  >
-                    {CATEGORIES.map((category) => (
-                      <option key={category} value={category}>
-                        {CATEGORY_LABELS[category]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="label" htmlFor={`lat-${visit.id}`}>
-                      Latitud
-                    </label>
-                    <input
-                      id={`lat-${visit.id}`}
-                      className="input mt-1"
-                      value={form.latitude}
-                      onChange={(event) => setForm({ ...form, latitude: event.target.value })}
-                      inputMode="decimal"
-                    />
-                  </div>
-                  <div>
-                    <label className="label" htmlFor={`lon-${visit.id}`}>
-                      Longitud
-                    </label>
-                    <input
-                      id={`lon-${visit.id}`}
-                      className="input mt-1"
-                      value={form.longitude}
-                      onChange={(event) => setForm({ ...form, longitude: event.target.value })}
-                      inputMode="decimal"
-                    />
-                  </div>
-                </div>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400 sm:col-span-2">
-                  Las coordenadas vienen del punto aproximado de la parada: edítalas si conoces la
-                  ubicación exacta del local. Nunca se comparten fuera de este panel.
+                {STATUS_LABELS[item]}
+              </button>
+            ))}
+          </div>
+        }
+      />
+      {message && <p role="alert" className="pill pill-warn px-3 py-1.5">{message}</p>}
+
+      {/* Fila 1: 3 KPIs */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <KpiCard label="Visitas del periodo" value={`${visits.length}`} icon="location_on" className="text-[28px]!" />
+        <KpiCard
+          label="Lugares frecuentes"
+          value={`${places.length}`}
+          detail="locales en tu catálogo"
+          icon="storefront"
+          accent="success"
+          className="text-[28px]!"
+        />
+        <KpiCard
+          label="Pendientes de revisar"
+          value={`${pendingCount ?? visits.filter((v) => v.status === 'pending').length}`}
+          icon="pending_actions"
+          accent="primary"
+          className="text-[28px]!"
+        />
+      </div>
+
+      {/* Fila 2: listado de visitas detectadas */}
+      <Card title="Visitas detectadas" icon="list" className="overflow-x-auto">
+        <div className="mb-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() =>
+              exportRowsCsv(
+                'visitas.csv',
+                ['fecha', 'inicio', 'duración (min)', 'estado', 'confianza', 'revisión'],
+                visits.map((visit) => [
+                  visit.local_date,
+                  visit.started_at ? formatTime(visit.started_at) : '',
+                  visit.duration_seconds ? Math.round(visit.duration_seconds / 60) : '',
+                  visit.status,
+                  visit.confidence,
+                  visit.revision,
+                ]),
+              )
+            }
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">download</span>
+            Exportar CSV
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => exportJson('visitas.json', visits)}>
+            <span className="material-symbols-outlined" aria-hidden="true">code</span>
+            Exportar JSON
+          </button>
+        </div>
+        {loaded && visits.length === 0 && (
+          <EmptyState message={`Sin visitas ${STATUS_LABELS[status].toLowerCase()} en los últimos 30 días.`} />
+        )}
+        <ul className="flex flex-col gap-4">
+          {visits.map((visit) => (
+            <li key={visit.id} className="rounded-[12px] border border-line">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
+                <p className="type-title">
+                  {formatDay(visit.local_date)} ·{' '}
+                  <span className="type-mono">
+                    {visit.started_at ? formatTime(visit.started_at) : '—'}
+                    {visit.duration_seconds ? ` (${Math.round(visit.duration_seconds / 60)} min)` : ''}
+                  </span>
                 </p>
-                <div className="flex gap-2 sm:col-span-2">
-                  <button type="submit" className="btn btn-confirm">
-                    Crear local y confirmar visita
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    onClick={() => setCreatingFor(null)}
+                <span className="flex items-center gap-2">
+                  <span
+                    className={`pill ${
+                      visit.status === 'confirmed'
+                        ? 'pill-ok'
+                        : visit.status === 'discarded'
+                          ? 'pill-missing'
+                          : 'pill-warn'
+                    }`}
                   >
-                    Cancelar
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {visit.status !== 'confirmed' && (
-                  <>
-                    {visit.candidates.map((candidate) => (
-                      <button
-                        key={`confirm-${candidate.place_id}`}
-                        type="button"
-                        className="btn btn-confirm"
-                        onClick={() => review(visit, 'confirmed', candidate.place_id)}
-                      >
-                        Confirmar en {candidate.name ?? `local ${candidate.place_id}`}
-                      </button>
-                    ))}
-                    <button type="button" className="btn btn-primary" onClick={() => startCreating(visit)}>
-                      Crear local y confirmar…
-                    </button>
-                    <button type="button" className="btn btn-ghost" onClick={() => review(visit, 'discarded')}>
-                      Descartar
-                    </button>
-                  </>
-                )}
-                <button type="button" className="btn btn-ghost" onClick={() => setSelected(visit)}>
-                  Ver en el mapa
-                </button>
+                    {visit.status}
+                  </span>
+                  <span className="pill pill-neutral">confianza {visit.confidence}</span>
+                </span>
               </div>
-            )}
-          </li>
-        ))}
-      </ul>
+              <div className="flex flex-col gap-3 px-4 py-3">
+                {visit.excluded_zone && (
+                  <p className="type-note text-on-warning-container">
+                    Solapamiento con zona «{visit.excluded_zone}»: revisar sin descartar.
+                  </p>
+                )}
+                {visit.candidates.length > 0 && (
+                  <ul className="flex flex-col gap-1">
+                    {visit.candidates.map((candidate) => (
+                      <li key={candidate.place_id} className="flex flex-wrap justify-between gap-2 text-[14px]">
+                        <span>
+                          <span className="type-mono-sm mr-1.5 text-ink-variant">#{candidate.rank}</span>
+                          {candidate.name ?? `local ${candidate.place_id}`}
+                          {candidate.category ? ` · ${CATEGORY_LABELS[candidate.category] ?? candidate.category}` : ''}
+                        </span>
+                        <span className="type-mono text-ink-variant">
+                          {Math.round(candidate.distance_m)} m · {candidate.score}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {creatingFor === visit.id ? (
+                  <form
+                    className="inset-well grid grid-cols-1 gap-3 sm:grid-cols-2"
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      createAndConfirm(visit)
+                    }}
+                  >
+                    <div className="sm:col-span-2">
+                      <label className="label" htmlFor={`name-${visit.id}`}>Nombre del local</label>
+                      <input
+                        id={`name-${visit.id}`}
+                        className="input"
+                        value={form.name}
+                        onChange={(event) => setForm({ ...form, name: event.target.value })}
+                        placeholder="p. ej. Bar Manolete"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="label" htmlFor={`category-${visit.id}`}>Categoría</label>
+                      <select
+                        id={`category-${visit.id}`}
+                        className="input"
+                        value={form.category}
+                        onChange={(event) => setForm({ ...form, category: event.target.value })}
+                      >
+                        {CATEGORIES.map((category) => (
+                          <option key={category} value={category}>
+                            {CATEGORY_LABELS[category]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="label" htmlFor={`lat-${visit.id}`}>Latitud</label>
+                        <input
+                          id={`lat-${visit.id}`}
+                          className="input type-mono"
+                          value={form.latitude}
+                          onChange={(event) => setForm({ ...form, latitude: event.target.value })}
+                          inputMode="decimal"
+                        />
+                      </div>
+                      <div>
+                        <label className="label" htmlFor={`lon-${visit.id}`}>Longitud</label>
+                        <input
+                          id={`lon-${visit.id}`}
+                          className="input type-mono"
+                          value={form.longitude}
+                          onChange={(event) => setForm({ ...form, longitude: event.target.value })}
+                          inputMode="decimal"
+                        />
+                      </div>
+                    </div>
+                    <p className="type-note text-ink-variant sm:col-span-2">
+                      Coordenadas del punto aproximado de la parada: edítalas si conoces la ubicación
+                      exacta. Nunca se comparten fuera de este panel.
+                    </p>
+                    <div className="flex gap-2 sm:col-span-2">
+                      <button type="submit" className="btn btn-confirm">
+                        Crear local y confirmar
+                      </button>
+                      <button type="button" className="btn btn-ghost" onClick={() => setCreatingFor(null)}>
+                        Cancelar
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {visit.status !== 'confirmed' && (
+                      <>
+                        {visit.candidates.map((candidate) => (
+                          <button
+                            key={`confirm-${candidate.place_id}`}
+                            type="button"
+                            className="btn btn-confirm"
+                            onClick={() => review(visit, 'confirmed', candidate.place_id)}
+                          >
+                            Confirmar en {candidate.name ?? `local ${candidate.place_id}`}
+                          </button>
+                        ))}
+                        <button type="button" className="btn btn-primary" onClick={() => startCreating(visit)}>
+                          Crear local y confirmar…
+                        </button>
+                        <button type="button" className="btn btn-ghost" onClick={() => review(visit, 'discarded')}>
+                          Descartar
+                        </button>
+                      </>
+                    )}
+                    <button type="button" className="btn btn-ghost" onClick={() => setSelected(visit)}>
+                      Ver en el mapa
+                    </button>
+                  </div>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      {/* Mapa de la parada seleccionada */}
       {selected && (
-        <section className="pah-card p-5">
-          <h3 className="pah-card-title mb-3">
-            Parada del {formatDay(selected.local_date)} y locales cercanos
-          </h3>
+        <Card title={`Parada del ${formatDay(selected.local_date)} y locales cercanos`} icon="map">
           {selected.approx_latitude !== null && selected.approx_longitude !== null ? (
             <VisitMap visit={selected} places={places} />
           ) : (
             <EmptyState message="La precisión de esta parada ya se purgó (TTL de 7 días); se conservan fecha y duración." />
           )}
-          <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
-            Punto azul: parada con su círculo de precisión. Puntos verdes: locales de tu catálogo.
-            Atribución de teselas © OpenStreetMap contributors.
+          <p className="type-note text-ink-variant">
+            Punto azul: parada con círculo de precisión. Puntos verdes: locales de tu catálogo.
+            Teselas © OpenStreetMap contributors.
           </p>
-        </section>
+        </Card>
       )}
-      <section className="pah-card p-5">
-        <h3 className="pah-card-title">Catálogo de locales ({places.length})</h3>
+
+      {/* Catálogo de locales */}
+      <Card title={`Catálogo de locales (${places.length})`} icon="storefront" className="overflow-x-auto">
         {places.length === 0 ? (
           <EmptyState message="Tu catálogo está vacío: crea locales al confirmar visitas y reaparecerán como candidatos en paradas futuras." />
         ) : (
-          <table className="pah-table mt-3">
+          <table className="table-standard">
             <thead>
               <tr>
-                <th className="py-2 pr-3 font-semibold">Nombre</th>
-                <th className="py-2 pr-3 font-semibold">Categoría</th>
-                <th className="py-2 font-semibold">Coordenadas</th>
+                <th>Nombre</th>
+                <th>Categoría</th>
+                <th className="text-right">Coordenadas</th>
               </tr>
             </thead>
             <tbody>
               {places.map((place) => (
                 <tr key={place.id}>
-                  <td className="py-2.5 pr-3 font-medium">{place.name}</td>
-                  <td className="py-2.5 pr-3">
-                    {place.category ? (CATEGORY_LABELS[place.category] ?? place.category) : '—'}
-                  </td>
-                  <td className="py-2.5 text-neutral-500 dark:text-neutral-400">
+                  <td className="font-medium">{place.name}</td>
+                  <td>{place.category ? (CATEGORY_LABELS[place.category] ?? place.category) : '—'}</td>
+                  <td className="cell-numeric">
                     {place.latitude !== null && place.longitude !== null
                       ? `${place.latitude.toFixed(4)}, ${place.longitude.toFixed(4)}`
-                      : 'sin coordenadas'}
+                      : '—'}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
-      </section>
+      </Card>
     </div>
   )
 }

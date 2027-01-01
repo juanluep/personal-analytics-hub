@@ -13,12 +13,18 @@ const timeFormatter = new Intl.DateTimeFormat('es-ES', {
 
 export function formatDay(isoDate: string): string {
   // Las fechas civiles llegan como YYYY-MM-DD: sin conversión de zona
-  const [year, month, day] = isoDate.split('-').map(Number)
+  const parts = isoDate.split('-').map(Number)
+  if (parts.length !== 3 || parts.some((part) => Number.isNaN(part))) {
+    return '—'
+  }
+  const [year, month, day] = parts
   return dateFormatter.format(new Date(year, month - 1, day, 12))
 }
 
 export function formatTime(isoInstant: string): string {
-  return timeFormatter.format(new Date(isoInstant))
+  const parsed = new Date(isoInstant)
+  if (Number.isNaN(parsed.getTime())) return '—'
+  return timeFormatter.format(parsed)
 }
 
 export function formatNumber(value: number | null, decimals = 2, unit = ''): string {

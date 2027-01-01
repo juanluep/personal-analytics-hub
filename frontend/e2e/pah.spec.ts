@@ -28,7 +28,7 @@ test('login y bandeja de visitas funcionan de extremo a extremo', async ({ page 
   await page.getByRole('button', { name: 'Entrar' }).click()
 
   // Tras el login, el panel carga con datos sembrados
-  await expect(page.getByText('Personal Analytics Hub')).toBeVisible()
+  await expect(page.getByText('Personal Analytics')).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible()
 
   // Bandeja de visitas: filtro pendientes vacío; confirmadas con datos sembrados
@@ -44,7 +44,7 @@ test('T25: offline muestra aviso y ninguna respuesta privada queda en caché', a
   await page.getByLabel('Usuario').fill(USERNAME)
   await page.getByLabel('Contraseña').fill(PASSWORD)
   await page.getByRole('button', { name: 'Entrar' }).click()
-  await expect(page.getByRole('navigation')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible()
 
   // Espera al service worker activo
   const swReady = await page.evaluate(async () => {
@@ -57,7 +57,7 @@ test('T25: offline muestra aviso y ninguna respuesta privada queda en caché', a
   // Recarga en línea: ahora el SW controla la página y cachea los assets
   // públicos (stale-while-revalidate). Sin este paso no hay PWA offline real.
   await page.reload()
-  await expect(page.getByRole('navigation')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible()
 
   // Inspección de cachés: ninguna entrada privada de /api ni /health
   const cacheReport = await page.evaluate(async () => {
