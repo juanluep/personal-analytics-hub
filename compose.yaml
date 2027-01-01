@@ -13,7 +13,7 @@
 
 services:
   pah-api:
-    build: ../backend
+    build: ./backend
     container_name: pah-api
     restart: unless-stopped
     networks:
@@ -45,7 +45,7 @@ services:
       AI_MODEL: ${AI_MODEL:-}
       AI_API_KEY: ${AI_API_KEY:-}
     volumes:
-      - ../config:/app/config:ro
+      - ./config:/app/config:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8901/health/live', timeout=5)"]
       interval: 30s
@@ -53,7 +53,7 @@ services:
       retries: 3
 
   pah-worker:
-    build: ../backend
+    build: ./backend
     container_name: pah-worker
     restart: unless-stopped
     networks:
@@ -88,13 +88,13 @@ services:
       AI_MODEL: ${AI_MODEL:-}
       AI_API_KEY: ${AI_API_KEY:-}
     volumes:
-      - ../config:/app/config:ro
+      - ./config:/app/config:ro
     depends_on:
       pah-api:
         condition: service_healthy
 
   pah-web:
-    build: ../frontend
+    build: ./frontend
     container_name: pah-web
     restart: unless-stopped
     networks:

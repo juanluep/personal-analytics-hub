@@ -28,12 +28,16 @@ docker network inspect proxy --format '{{.Name}}' 2>/dev/null || {
     log "ERROR: la red proxy no existe"; exit 1
 }
 
-# 3. Migración de BD (sin tocar Odoo)
+# 3. Migración de BD (sin tocar Odoo) — dentro de Docker, no en el host
 log "Aplicando migraciones..."
-cd "$STACK_DIR/backend"
-PAH_DATABASE_URL="$(grep '^DB_PASSWORD=' "$ENV_FILE" | cut -d= -f2- | xargs -I{} echo 'postgresql+psycopg://pah_app:{}@postgres18:5432/personal_analytics')" \
-    uv run alembic upgrade head 2>&1 | grep -v '^INFO' || true
-cd "$STACK_DIR"
+DB_PASSWORD=$(grep '^DB_PASSWORD=' "$ENV_FILE" | cut -d= -f2-)
+docker run --rm \
+    --network pah_backend \
+    -v "$STACK_DIR/backend:/app" \
+    -w /app \
+    -e PAH_DATABASE_URL="postgresql+psycopg://pah_app:${DB_PASSWORD}@postgres18:5432/personal_analytics" \
+    python:3.13-slim \
+    sh -c "pip install --no-cache-dir -q psycopg[binary] sqlalchemy alembic && alembic upgrade head" 2>&1 | grep -v '^\(INFO\|Requirement\|Collecting\|Downloading\|Installing\)' || true
 
 # 4. Validar compose sin imprimir secretos
 log "Validando compose..."
