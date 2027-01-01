@@ -330,6 +330,17 @@ export function VisitsPage() {
                     <button type="button" className="btn btn-ghost" onClick={() => setSelected(visit)}>
                       Ver en el mapa
                     </button>
+                    {visit.id_edit_url && (
+                      <a
+                        href={visit.id_edit_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-ghost"
+                      >
+                        <span className="material-symbols-outlined" aria-hidden="true">edit</span>
+                        Editar en OpenStreetMap
+                      </a>
+                    )}
                   </div>
                 )}
               </div>

@@ -84,6 +84,7 @@ export interface VisitItem {
   accuracy_m: number | null
   excluded_zone: string | null
   candidates: VisitCandidate[]
+  id_edit_url: string | null
 }
 
 export interface WeatherSource {

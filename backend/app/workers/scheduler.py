@@ -206,7 +206,15 @@ class IngestionContext:
         start, end = local_day_bounds_utc(day, self.tz)
         async with self.factory() as db:
             try:
-                counts = await detect_stops_for_day(db, day, self.tz, start_utc=start, end_utc=end)
+                counts = await detect_stops_for_day(
+                    db,
+                    day,
+                    self.tz,
+                    start_utc=start,
+                    end_utc=end,
+                    osm_lookup_enabled=self.settings.osm_lookup_enabled,
+                    overpass_url=self.settings.osm_overpass_url,
+                )
                 logger.info(
                     "Paradas de %s detectadas",
                     day.isoformat(),

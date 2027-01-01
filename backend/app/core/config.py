@@ -63,6 +63,12 @@ class Settings(BaseSettings):
     aemet_api_key: str = ""
     aemet_station_id: str = ""
 
+    # OSM (fase 8): lookup Overpass para identificar locales en paradas
+    osm_lookup_enabled: bool = False
+    osm_overpass_url: str = "https://overpass-api.de/api/interpreter"
+    osm_tile_url: str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    osm_user_agent: str = ""
+
     # Informes (fase 6): envío desactivado por defecto; habilitación en BD
     smtp_host: str = ""
     smtp_port: int = 587

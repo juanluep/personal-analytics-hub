@@ -80,7 +80,12 @@ async def _candidates_payload(db: AsyncSession, stop_id: int) -> list[dict]:
     return payload
 
 
-def _visit_payload(visit: Visit, stop: DetectedStop | None, candidates: list[dict]) -> dict:
+def _visit_payload(
+    visit: Visit,
+    stop: DetectedStop | None,
+    candidates: list[dict],
+    id_edit_url: str | None = None,
+) -> dict:
     return {
         "id": visit.id,
         "local_date": visit.local_date.isoformat(),
@@ -98,6 +103,8 @@ def _visit_payload(visit: Visit, stop: DetectedStop | None, candidates: list[dic
         "accuracy_m": stop.accuracy_m if stop else None,
         "excluded_zone": stop.excluded_zone if stop else None,
         "candidates": candidates,
+        # F08: abrir iD en la ubicación del establecimiento (no en el GPS)
+        "id_edit_url": id_edit_url,
     }
 
 
@@ -162,6 +169,18 @@ async def list_visits(
     }
 
 
+async def _compute_id_edit_url(db: AsyncSession, place_id: int | None) -> str | None:
+    """F08: URL del editor iD centrado en el establecimiento (no en el GPS)."""
+    if place_id is None:
+        return None
+    from app.connectors.osm.overpass import id_editor_url
+
+    place = (await db.execute(select(Place).where(Place.id == place_id))).scalar_one_or_none()
+    if place and place.latitude is not None and place.longitude is not None:
+        return id_editor_url(place.latitude, place.longitude)
+    return None
+
+
 @router.get("/visits/{visit_id}")
 async def visit_detail(
     visit_id: int,
@@ -171,7 +190,8 @@ async def visit_detail(
     del session
     visit, stop = await _load_visit(db, visit_id)
     candidates = await _candidates_payload(db, visit.stop_id) if visit.stop_id else []
-    return _visit_payload(visit, stop, candidates)
+    id_edit_url = await _compute_id_edit_url(db, visit.place_id)
+    return _visit_payload(visit, stop, candidates, id_edit_url)
 
 
 @router.patch("/visits/{visit_id}")
@@ -227,7 +247,8 @@ async def patch_visit(
     await db.commit()
     visit, stop = await _load_visit(db, visit_id)
     candidates = await _candidates_payload(db, visit.stop_id) if visit.stop_id else []
-    return _visit_payload(visit, stop, candidates)
+    id_edit_url = await _compute_id_edit_url(db, visit.place_id)
+    return _visit_payload(visit, stop, candidates, id_edit_url)
 
 
 async def count_visits_by_status(db: AsyncSession, day: date) -> dict:

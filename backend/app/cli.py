@@ -110,7 +110,15 @@ async def command_detect_stops(settings: Settings, day_iso: str | None) -> int:
     engine = build_db_engine(settings)
     factory = build_session_factory(engine)
     async with factory() as db:
-        counts = await detect_stops_for_day(db, day, tz, start_utc=start, end_utc=end)
+        counts = await detect_stops_for_day(
+            db,
+            day,
+            tz,
+            start_utc=start,
+            end_utc=end,
+            osm_lookup_enabled=settings.osm_lookup_enabled,
+            overpass_url=settings.osm_overpass_url,
+        )
     await engine.dispose()
     print(f"Paradas de {day.isoformat()}: {counts}")
     return 0
