@@ -83,6 +83,18 @@ Limitaciones de fase 3: T16 en su parte OSM (429/reintentos de proveedor externo
 
 Limitaciones de fase 4: **F06 no completo** hasta confirmar estación AEMET, clave y condiciones (decisión del usuario); el sol del reanálisis aparece clavado en 8,8 h varios días (artefacto conocido de ERA5; la observación de estación será la referencia); sin atribución visual en UI (fase 5) ni informes (fase 6).
 
+## Evidencia fase 5 (dashboard y PWA) · 1/1/2027
+
+| Elemento | Estado | Evidencia y limitación |
+|---|---|---|
+| Backend de soporte (5a) | V | GET /api/v1/dashboard (resumen tipo daily-summary.example.json: energía, actividad, visitas, clima con horas-equipo vs unión, meteorología con procedencia; ausencias null), GET /api/v1/auth/session (recarga sin re-login), GET /api/v1/power (desglose instantáneo S/R/hogar con claves explícitas del mapa), GET /api/v1/settings solo lectura sin secretos. |
+| Panel React | V | Vite 8.4.5 + React 19 + TS + Tailwind 4 + ECharts + Leaflet; navegación Inicio/Actividad/Energía/Visitas/Clima/Informes(fase 6)/Ajustes; login con guardián de sesión; bandeja de visitas con confirmar/descartar (409 visible y recarga), corrección manual de actividad con revisión esperada; mapa de parada con círculo de precisión y atribución OSM; badges de calidad, estados vacíos («sin datos» ≠ cero), es-ES, oscuro por `prefers-color-scheme`, exportación CSV/JSON local. |
+| PWA (T25) | V | Manifest + iconos propios; service worker que **jamás intercepta /api ni /health** (verificado en E2E inspeccionando caches), shell con red-primero y estáticos stale-while-revalidate; offline muestra aviso sin fingir datos. Hallazgo documentado: los módulos de dev de Vite no son cacheables, por lo que el offline se prueba contra el build de producción (`vite preview`). |
+| Playwright | V | 3 E2E contra backend real + BD de pruebas sembrada (script `seed_e2e.py`, datos sintéticos): T23 (sin sesión, login y cero dato privado en DOM), flujo bandeja, T25 (SW activo, sin /api en cachés, offline → banner). Requiere compose.dev.yaml activo. |
+| Panel con datos reales | V | Levantado en local (API :8901 contra BD de captura + panel :3000) con los datos reales de 30-31/12: energía, clima, actividad y 3 visitas pendientes de revisar. |
+
+Limitaciones de fase 5: Informes es placeholder hasta fase 6; Ajustes es de solo lectura (la edición de umbrales llega con la fase de informes); la validación de accesibilidad es básica (navegación con teclado y etiquetas; falta auditoría con lector de pantalla); Grafana no incorporado (opcional y no requerido).
+
 ## Estado de partida · 31/12/2026
 
 Leyenda: **V** probado con salida/captura aportada; **C** configurado, pendiente de validación funcional; **D** diseñado; **P** pendiente. No confundir disponibilidad de una entidad con precisión o cobertura.

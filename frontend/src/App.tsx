@@ -1,26 +1,64 @@
-/**
- * Personal Analytics Hub: andamiaje de fase 1.
- *
- * Las pantallas reales (Inicio, Actividad, Energía, Visitas, Informes,
- * Ajustes) llegan en la fase 5 del roadmap; aquí solo existe una portada
- * mínima sin datos personales.
- */
+import { useEffect, useState } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { fetchSession, isOfflineError } from './api/client'
+import { Layout } from './components/Layout'
+import { ActivityPage } from './pages/ActivityPage'
+import { EnergyPage } from './pages/EnergyPage'
+import { HomePage } from './pages/HomePage'
+import { LoginPage } from './pages/LoginPage'
+import { ReportsPage } from './pages/ReportsPage'
+import { SettingsPage } from './pages/SettingsPage'
+import { VisitsPage } from './pages/VisitsPage'
+import { WeatherPage } from './pages/WeatherPage'
+
+/** Guardián de sesión: sin cookie no se muestra dato privado alguno (T23). */
+function RequireSession({ children }: { children: React.ReactNode }) {
+  const location = useLocation()
+  const [state, setState] = useState<'checking' | 'ok' | 'anonymous'>('checking')
+
+  useEffect(() => {
+    fetchSession()
+      .then(() => setState('ok'))
+      .catch((exc) => {
+        if (isOfflineError(exc)) {
+          // Sin conexión no podemos verificar la sesión: mostramos el aviso
+          // del layout en lugar de fingir datos.
+          setState('anonymous')
+          return
+        }
+        setState('anonymous')
+      })
+  }, [location.pathname])
+
+  if (state === 'checking') {
+    return <p className="p-6 text-sm text-neutral-500 dark:text-neutral-400">Comprobando sesión…</p>
+  }
+  if (state === 'anonymous') {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  }
+  return <>{children}</>
+}
+
 export default function App() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col items-center justify-center gap-6 p-6">
-      <h1 className="text-3xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">
-        Personal Analytics Hub
-      </h1>
-      <p className="text-center text-neutral-600 dark:text-neutral-400">
-        Andamiaje de fase 1 (fundamentos e ingesta). El panel llegará en la fase
-        5; esta página no muestra datos personales.
-      </p>
-      <a
-        className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700 dark:bg-neutral-100 dark:text-neutral-900"
-        href="/api/v1/sources"
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        element={
+          <RequireSession>
+            <Layout />
+          </RequireSession>
+        }
       >
-        Estado de fuentes (requiere sesión)
-      </a>
-    </main>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/actividad" element={<ActivityPage />} />
+        <Route path="/energia" element={<EnergyPage />} />
+        <Route path="/visitas" element={<VisitsPage />} />
+        <Route path="/clima" element={<WeatherPage />} />
+        <Route path="/informes" element={<ReportsPage />} />
+        <Route path="/ajustes" element={<SettingsPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }

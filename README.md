@@ -58,6 +58,15 @@ uv run python -m app.cli sync-weather
 # Frontend (desde frontend/)
 npm run lint && npm run typecheck && npm run test && npm run build
 npm run dev                                   # dev server en puerto 3000
+npm run preview                               # panel compilado en puerto 3000
+
+# E2E (fase 5): requiere docker compose -f compose.dev.yaml up -d
+# Usa la BD de pruebas aislada; siembra datos sintéticos y levanta backend+panel
+npx playwright test
+
+# Panel local con tus datos reales (BD de captura)
+uv run --directory backend uvicorn app.main:app --port 8901   # API
+npm run preview                                               # panel en :3000
 ~~~
 
 Notas:
