@@ -35,6 +35,7 @@ docker run --rm \
     --network pah_backend \
     -v "$STACK_DIR/backend:/app" \
     -w /app \
+    -e PYTHONPATH=/app \
     -e PAH_DATABASE_URL="postgresql+psycopg://pah_app:${DB_PASSWORD}@postgres18:5432/personal_analytics" \
     python:3.13-slim \
     sh -c "pip install --no-cache-dir -q psycopg[binary] sqlalchemy alembic && alembic upgrade head" 2>&1 | grep -v '^\(INFO\|Requirement\|Collecting\|Downloading\|Installing\)' || true
