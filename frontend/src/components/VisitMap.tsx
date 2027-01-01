@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { PlaceItem, VisitItem } from '../api/types'
 import { formatTime } from '../format'
 
@@ -17,11 +17,82 @@ function distanceM(lat1: number, lon1: number, lat2: number, lon2: number): numb
 /** Mapa de parada con círculo de precisión y locales cercanos (F07).
 
 Teselas bajo demanda: la PWA no hace precache de teselas (docs/openstreetmap.md).
+Corrección 1/1/2027: la creación asíncrona del mapa dibuja directamente con
+los valores vigentes; antes, el efecto de marcadores llegaba antes de que
+existiera el mapa y el primer «Ver en el mapa» salía vacío.
 */
 export function VisitMap({ visit, places }: { visit: VisitItem; places: PlaceItem[] }) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<import('leaflet').Map | null>(null)
   const markers = useRef<import('leaflet').LayerGroup | null>(null)
+  const visitRef = useRef(visit)
+  const placesRef = useRef(places)
+
+  // Sincroniza los valores vigentes ANTES de que el init asíncrono dibuje
+  useEffect(() => {
+    visitRef.current = visit
+    placesRef.current = places
+  })
+
+  const drawMarkers = useCallback(
+    (L: typeof import('leaflet'), target: VisitItem, placeList: PlaceItem[]) => {
+      const instance = map.current
+      const group = markers.current
+      if (!instance || !group) return
+      group.clearLayers()
+      const center: [number, number] | null =
+        target.approx_latitude !== null && target.approx_longitude !== null
+          ? [target.approx_latitude, target.approx_longitude]
+          : null
+
+      const bounds: [number, number][] = []
+      if (center) {
+        bounds.push(center)
+        L.circleMarker(center, { radius: 7, color: '#0284c7', fillOpacity: 0.9 })
+          .addTo(group)
+          .bindPopup(
+            `Parada · ${formatTime(target.started_at ?? '')}${
+              target.duration_seconds ? ` · ${Math.round(target.duration_seconds / 60)} min` : ''
+            }`,
+          )
+          .openPopup()
+        if (target.accuracy_m) {
+          L.circle(center, {
+            radius: target.accuracy_m,
+            fillOpacity: 0.08,
+            weight: 1,
+            color: '#0284c7',
+          })
+            .addTo(group)
+            .bindPopup(`Precisión: ±${Math.round(target.accuracy_m)} m`)
+        }
+      }
+      for (const place of placeList) {
+        if (place.latitude === null || place.longitude === null) continue
+        if (
+          center &&
+          distanceM(center[0], center[1], place.latitude, place.longitude) > PLACE_RANGE_M
+        )
+          continue
+        bounds.push([place.latitude, place.longitude])
+        L.circleMarker([place.latitude, place.longitude], {
+          radius: 6,
+          color: '#059669',
+          fillOpacity: 0.9,
+        })
+          .addTo(group)
+          .bindPopup(
+            `<strong>${place.name}</strong>${place.category ? `<br/>${place.category}` : ''}`,
+          )
+      }
+      if (bounds.length === 1) {
+        instance.setView(bounds[0], 17)
+      } else if (bounds.length > 1) {
+        instance.fitBounds(bounds, { padding: [40, 40] })
+      }
+    },
+    [],
+  )
 
   useEffect(() => {
     let disposed = false
@@ -36,6 +107,8 @@ export function VisitMap({ visit, places }: { visit: VisitItem; places: PlaceIte
         }).addTo(instance)
         markers.current = L.layerGroup().addTo(instance)
         map.current = instance
+        // Dibuja con los valores vigentes: evita la carrera del primer clic
+        drawMarkers(L, visitRef.current, placesRef.current)
       })
     }
     return () => {
@@ -44,64 +117,13 @@ export function VisitMap({ visit, places }: { visit: VisitItem; places: PlaceIte
       map.current = null
       markers.current = null
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
-    const L = map.current
-    const group = markers.current
-    if (!L || !group) return
-    import('leaflet').then((leaflet) => {
-      group.clearLayers()
-      const center: [number, number] | null =
-        visit.approx_latitude !== null && visit.approx_longitude !== null
-          ? [visit.approx_latitude, visit.approx_longitude]
-          : null
-
-      const bounds: [number, number][] = []
-      if (center) {
-        bounds.push(center)
-        leaflet
-          .circleMarker(center, { radius: 7, color: '#0284c7', fillOpacity: 0.9 })
-          .addTo(group)
-          .bindPopup(
-            `Parada · ${formatTime(visit.started_at ?? '')}${
-              visit.duration_seconds ? ` · ${Math.round(visit.duration_seconds / 60)} min` : ''
-            }`,
-          )
-          .openPopup()
-        if (visit.accuracy_m) {
-          leaflet
-            .circle(center, {
-              radius: visit.accuracy_m,
-              fillOpacity: 0.08,
-              weight: 1,
-              color: '#0284c7',
-            })
-            .addTo(group)
-            .bindPopup(`Precisión: ±${Math.round(visit.accuracy_m)} m`)
-        }
-      }
-      for (const place of places) {
-        if (place.latitude === null || place.longitude === null) continue
-        if (center && distanceM(center[0], center[1], place.latitude, place.longitude) > PLACE_RANGE_M)
-          continue
-        bounds.push([place.latitude, place.longitude])
-        leaflet
-          .circleMarker([place.latitude, place.longitude], {
-            radius: 6,
-            color: '#059669',
-            fillOpacity: 0.9,
-          })
-          .addTo(group)
-          .bindPopup(`<strong>${place.name}</strong>${place.category ? `<br/>${place.category}` : ''}`)
-      }
-      if (bounds.length === 1) {
-        L.setView(bounds[0], 17)
-      } else if (bounds.length > 1) {
-        L.fitBounds(bounds, { padding: [40, 40] })
-      }
-    })
-  }, [visit, places])
+    if (!map.current || !markers.current) return
+    import('leaflet').then((L) => drawMarkers(L, visit, places))
+  }, [visit, places, drawMarkers])
 
   return (
     <div
