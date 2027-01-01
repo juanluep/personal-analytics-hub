@@ -1,0 +1,25 @@
+PERSONAL ANALYTICS HUB
+{{ title }} · Sevilla · generado el {{ generated_at }}
+
+{% if narration %}
+Resumen: {{ narration }}
+{% endif %}
+Totales del periodo (ratios ponderados por totales):
+  Producción: {{ totals.production_kwh_label }}
+  Consumo: {{ totals.home_kwh_label }}
+  Autoconsumo: {{ totals.self_consumption_pct_label }}
+  Autosuficiencia: {{ totals.self_sufficiency_pct_label }}
+  Días con oficina: {{ totals.office_days }}
+  Días con teletrabajo: {{ totals.remote_work_days }}
+  Sesiones de Pilates: {{ totals.pilates_sessions }}
+  Visitas confirmadas: {{ totals.visits_confirmed }}
+
+{% for day in days %}
+{{ day.date }}: solar {{ day.energy.production_kwh_label }} · consumo {{ day.energy.home_kwh_label }} ·
+autoconsumo {{ day.energy.self_consumption_pct_label }} · temp {{ day.weather.mean_c_label }}
+({{ day.energy.quality_badge }})
+{% endfor %}
+{% if missing_days %}
+Días sin datos: {{ missing_days | join(', ') }}. Ausencias como «—», nunca cero.
+{% endif %}
+Método {{ method_version }} · ratios ponderados, no medias simples.

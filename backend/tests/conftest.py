@@ -50,6 +50,8 @@ TABLES_TO_CLEAN = (
     "known_zones",
     "places",
     "weather_daily",
+    "reports",
+    "app_settings",
     "sessions",
     "users",
 )

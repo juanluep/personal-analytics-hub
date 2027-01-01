@@ -63,6 +63,24 @@ class Settings(BaseSettings):
     aemet_api_key: str = ""
     aemet_station_id: str = ""
 
+    # Informes (fase 6): envío desactivado por defecto; habilitación en BD
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = True
+    report_from: str = ""
+    report_to: str = ""
+    report_daily_local_time: str = "06:00"
+    report_weekly_local_day: str = "mon"
+
+    # IA opcional de narración (compatible OpenAI); apagada por defecto
+    ai_enabled: bool = False
+    ai_base_url: str = ""
+    ai_model: str = ""
+    ai_api_key: str = ""
+    ai_timeout_seconds: float = 30.0
+
     log_level: str = "INFO"
 
     @property

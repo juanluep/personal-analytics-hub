@@ -95,6 +95,22 @@ Limitaciones de fase 4: **F06 no completo** hasta confirmar estación AEMET, cla
 
 Limitaciones de fase 5: Informes es placeholder hasta fase 6; Ajustes es de solo lectura (la edición de umbrales llega con la fase de informes); la validación de accesibilidad es básica (navegación con teclado y etiquetas; falta auditoría con lector de pantalla); Grafana no incorporado (opcional y no requerido).
 
+## Evidencia fase 6 (informes) · 1/1/2027
+
+| Elemento | Estado | Evidencia y limitación |
+|---|---|---|
+| Migración 0006 | V | `reports` (único por tipo/periodo, revisión +1 al regenerar) y `app_settings` (preferencias editables). Reversible. |
+| Plantillas Jinja2 | V | Diario (KPIs por día) y semanal (ratios ponderados por totales, no medias simples). ES, es-ES con coma decimal, sin coordenadas ni recorridos, texto plano accesible como alternativa. |
+| T20 completo | V | La observación AEMET actualiza la métrica sin borrar reanálisis; el informe regenerado sube `revision` sin reenvío. |
+| T21 | V | Una intención de envío por periodo: segunda llamada devuelve `already_sent` sin reenviar. Error tras aceptar el mensaje → estado `uncertain` revisable. Envío desactivado por defecto (403 `reports_disabled`) hasta la prueba autorizada. |
+| T22 | V | IA opcional: recibe solo el JSON agregado (sin PII ni coordenadas); el párrafo se **valida cifra a cifra** contra los agregados — si inventa un número, se rechaza y el informe determinista se genera igualmente. Timeout de IA → fallback sin párrafo. |
+| API | V | GET /reports (historial), GET /reports/{id} (html+texto), POST /reports/preview (sin persistir), POST /reports/generate (persiste sin enviar), POST /reports/{id}/send (403 hasta autorización). |
+| Jobs del worker | V | Diario 06:00 Europe/Madrid (día anterior) y semanal lunes 06:00 (semana ISO anterior): **solo generación**, sin envío automático. |
+| Panel | V | Pantalla Informes con fecha, vista previa inline (iframe sandbox), historial con estado y botón enviar (muestra el motivo del 403 en un aviso claro). |
+| Con datos reales | V | Informe diario del 31/12 generado (rev 0 → rev 1 al regenerar), con las cifras reales del día: 9,47 kWh producidos, 12,58 importados, consumo 15,65, autoconsumo 32,42 %, remote_work=true, 3 visitas pendientes, 10,8 °C de media (reanálisis). |
+
+Limitaciones de fase 6: el **envío SMTP real** está desactivado hasta que el usuario configure credenciales (`SMTP_*`, `REPORT_FROM/TO`) y autorice una única prueba; la IA de narración está desactivada (`AI_ENABLED=false`) hasta que el usuario elija proveedor (recomendación: Gemini Flash vía AI Studio, capa gratuita) — el informe determinista funciona sin ella; el horario de informe es editable en BD (`app_settings`) pero la UI de edición llega con la fase 7.
+
 ## Estado de partida · 31/12/2026
 
 Leyenda: **V** probado con salida/captura aportada; **C** configurado, pendiente de validación funcional; **D** diseñado; **P** pendiente. No confundir disponibilidad de una entidad con precisión o cobertura.
@@ -120,8 +136,11 @@ Leyenda: **V** probado con salida/captura aportada; **C** configurado, pendiente
 | Git, DNS, SMTP, IA | P | Confirmar repositorio privado personal, dominio PAH, acceso seguro, remitente/destinatario, proveedor/modelo de IA y presupuesto. |
 
 ## Acciones abiertas prioritarias
-- **Fases 1-4 cerradas** en código con pruebas y validación contra datos reales (HA de solo lectura, Open-Meteo público); captura continua activa en el Mac con los siete jobs del worker. Pendiente de usuario: **clave AEMET + elección de estación** para completar F06, y validación física de energía/clima (el comedor consume con modo off: 1,83 kWh el 31/12 con on=0s, cuantificado).
-- Confirmar 24–48 h de estabilidad Huawei y los contadores de energía/climatización al cruzar el cambio de día/año.
+- **Fases 1-6 cerradas** en código con pruebas y validación contra datos reales; repositorio remoto activo en GitHub (push con permiso). Worker activo con los nueve jobs (sondeo, WS, backfill, consolidación, paradas, purga, clima, informe diario y semanal — generación sin envío).
+- **Para el usuario**: configurar SMTP en `.env` (Gmail con contraseña de aplicación) y autorizar una única prueba de envío; decidir proveedor de IA (recomendado: Gemini Flash vía AI Studio, capa gratuita) si quiere narración en los informes.
+- AEMET: su portal seguía caído a las 10:13 UTC del 1/1 (timeout en el formulario, portada con 0 bytes); reintentar la clave API cuando se recupere y elegir estación de Sevilla.
+- Confirmar 24–48 h de estabilidad Huawei; el comedor consume con modo off (1,83 kWh el 31/12) y el compresor sigue sin validar (sensores W/A a cero con acumuladores subiendo).
+- **Fase 7 (producción)**: desplegar el worker al VPS (decisión confirmada), dominio `pah.juanlu.org` vía Traefik, backups + restore (T26), Uptime Kuma, revisión de aislamiento `pah_app`.
 - Validar teletrabajo con 15 minutos continuos, cambio de usuario, pérdida de señal, reinicio y medianoche.
 - Medir frecuencia/precisión GPS fuera de casa, sin compartir coordenadas en chat.
 - Verificar aislamiento del rol pah_app respecto a bases de Odoo; rotar credenciales débiles del ERP en mantenimiento separado.

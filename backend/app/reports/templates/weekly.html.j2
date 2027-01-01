@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>PAH · {{ title }}</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; color: #191c1e;
+         background: #f8f9fb; margin: 0; padding: 24px; font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 24px 0 8px; color: #444653; font-weight: 600; }
+  p.sub { color: #444653; margin: 0 0 16px; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #c4c5d5;
+          border-radius: 8px; overflow: hidden; font-size: 13px; margin-bottom: 16px; }
+  th { text-align: left; background: #f2f4f6; color: #444653; padding: 8px 12px; font-size: 11px; }
+  td { border-top: 1px solid #c4c5d5; padding: 8px 12px; }
+  td.num { text-align: right; font-family: ui-monospace, monospace; }
+  .kpi { display: inline-block; background: #fff; border: 1px solid #c4c5d5; border-radius: 8px;
+         padding: 10px 14px; margin: 0 8px 8px 0; }
+  .kpi b { display: block; font-size: 18px; }
+  .kpi span { color: #444653; font-size: 11px; }
+  footer { margin-top: 24px; color: #757684; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Personal Analytics Hub</h1>
+  <p class="sub">{{ title }} · Sevilla · generado el {{ generated_at }}</p>
+
+  {% if narration %}
+  <h2>Resumen</h2>
+  <p>{{ narration }}</p>
+  {% endif %}
+
+  <h2>Totales del periodo</h2>
+  <div>
+    <span class="kpi"><span>Producción</span><b>{{ totals.production_kwh_label }}</b></span>
+    <span class="kpi"><span>Consumo</span><b>{{ totals.home_kwh_label }}</b></span>
+    <span class="kpi"><span>Autoconsumo</span><b>{{ totals.self_consumption_pct_label }}</b></span>
+    <span class="kpi"><span>Autosuficiencia</span><b>{{ totals.self_sufficiency_pct_label }}</b></span>
+  </div>
+
+  <h2>Días con oficina / teletrabajo / Pilates</h2>
+  <table>
+    <tr><th>Métrica</th><th style="text-align:right">Días</th></tr>
+    <tr><td>Oficina</td><td class="num">{{ totals.office_days }}</td></tr>
+    <tr><td>Teletrabajo</td><td class="num">{{ totals.remote_work_days }}</td></tr>
+    <tr><td>Sesiones de Pilates</td><td class="num">{{ totals.pilates_sessions }}</td></tr>
+    <tr><td>Visitas confirmadas</td><td class="num">{{ totals.visits_confirmed }}</td></tr>
+  </table>
+
+  <h2>Serie diaria</h2>
+  <table>
+    <tr><th>Día</th><th style="text-align:right">Solar</th><th style="text-align:right">Consumo</th>
+        <th style="text-align:right">Autoconsumo</th><th style="text-align:right">Temp. media</th>
+        <th>Calidad</th></tr>
+    {% for day in days %}
+    <tr>
+      <td>{{ day.date }}</td>
+      <td class="num">{{ day.energy.production_kwh_label }}</td>
+      <td class="num">{{ day.energy.home_kwh_label }}</td>
+      <td class="num">{{ day.energy.self_consumption_pct_label }}</td>
+      <td class="num">{{ day.weather.mean_c_label }}</td>
+      <td>{{ day.energy.quality_badge }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  {% if missing_days %}
+  <p class="sub">Días sin datos: {{ missing_days | join(', ') }}. Las cifras ausentes se
+  muestran como «—», nunca como cero.</p>
+  {% endif %}
+
+  <footer>Informe semanal · ratios ponderados por totales, no medias simples ·
+  Método {{ method_version }} · sin coordenadas ni recorridos.</footer>
+</div>
+</body>
+</html>

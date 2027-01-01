@@ -1,0 +1,22 @@
+PERSONAL ANALYTICS HUB
+{{ title }} · Sevilla · generado el {{ generated_at }}
+
+{% if narration %}
+Resumen: {{ narration }}
+{% endif %}
+{% for day in days %}
+---
+{{ day.date }}
+  Trabajo: {{ day.activity.office_label }}{% if day.activity.office and day.activity.remote_work %} + teletrabajo{% elif day.activity.remote_work %}teletrabajo{% endif %}
+  Pilates: {{ day.activity.pilates_label }}
+  Visitas: {{ day.visits.confirmed }} confirmadas · {{ day.visits.pending }} pendientes
+  Clima casa: {{ day.climate.any_on_hours }}
+  Solar: {{ day.energy.production_kwh_label }} | Consumo: {{ day.energy.home_kwh_label }}
+  Red: {{ day.energy.import_kwh_label }} importadas / {{ day.energy.export_kwh_label }} exportadas
+  Autoconsumo: {{ day.energy.self_consumption_pct_label }} ({{ day.energy.quality_badge }})
+  Temperatura media: {{ day.weather.mean_c_label }} ({{ day.weather.source_label }})
+{% endfor %}
+{% if missing_days %}
+Días sin datos: {{ missing_days | join(', ') }}. Ausencias como «—», nunca cero.
+{% endif %}
+Método {{ method_version }} · sin coordenadas ni recorridos.

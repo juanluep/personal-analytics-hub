@@ -167,7 +167,7 @@ async def test_settings_no_secrets(api_client, db_session):
     payload = response.json()
     assert payload["app_timezone"] == "Europe/Madrid"
     assert payload["osm_lookup_enabled"] is False
-    assert payload["ai_enabled"] is False
+    assert payload["reports"]["enabled"] is False
     assert "ha_token" not in payload
     assert "db_password" not in payload
     raw = response.text.lower()

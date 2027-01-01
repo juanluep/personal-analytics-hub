@@ -148,6 +148,45 @@ async def command_sync_weather(settings: Settings) -> int:
     return 0
 
 
+async def command_generate_report(settings: Settings, report_type: str, day_iso: str | None) -> int:
+    """Fase 6: genera (sin enviar) un informe diario o semanal."""
+    from datetime import UTC, datetime
+    from datetime import date as date_type
+
+    from app.core.db import build_db_engine, build_session_factory
+    from app.reports.service import daily_period, generate_report, weekly_period
+
+    day = (
+        date_type.fromisoformat(day_iso)
+        if day_iso
+        else datetime.now(UTC).date() - __import__("datetime").timedelta(days=1)
+    )
+    if report_type == "daily":
+        start, end_exclusive = daily_period(day)
+    elif report_type == "weekly":
+        start, end_exclusive = weekly_period(day)
+    else:
+        print(f"Tipo no soportado: {report_type!r} (daily|weekly)", file=sys.stderr)
+        return 2
+    engine = build_db_engine(settings)
+    factory = build_session_factory(engine)
+    async with factory() as db:
+        report = await generate_report(
+            db,
+            settings,
+            report_type=report_type,
+            period_start=start,
+            period_end_exclusive=end_exclusive,
+        )
+        await db.commit()
+        print(
+            f"Informe {report_type} de {start.isoformat()} generado: "
+            f"revisión {report.revision}, estado {report.status} (sin envío)."
+        )
+    await engine.dispose()
+    return 0
+
+
 async def command_run_worker(settings: Settings) -> int:
     from app.workers.scheduler import run_worker
 
@@ -214,6 +253,11 @@ def build_parser() -> argparse.ArgumentParser:
     stops.add_argument("--date", default=None, help="YYYY-MM-DD; por defecto ayer")
     subparsers.add_parser("purge-location", help="Purga GPS vencido (TTL 7 días, T24)")
     subparsers.add_parser("sync-weather", help="Meteorología diaria (fase 4)")
+    report_cmd = subparsers.add_parser(
+        "generate-report", help="Genera un informe sin enviar (fase 6)"
+    )
+    report_cmd.add_argument("--type", default="daily", choices=["daily", "weekly"])
+    report_cmd.add_argument("--date", default=None, help="YYYY-MM-DD; por defecto ayer")
     return parser
 
 
@@ -235,6 +279,8 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(command_purge_location(settings))
     if args.command == "sync-weather":
         return asyncio.run(command_sync_weather(settings))
+    if args.command == "generate-report":
+        return asyncio.run(command_generate_report(settings, args.type, args.date))
     return 1
 
 

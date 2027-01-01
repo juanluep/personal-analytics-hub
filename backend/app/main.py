@@ -25,6 +25,7 @@ from app.api import (
     health,
     places,
     power,
+    reports,
     settings_api,
     sources,
     visits,
@@ -118,6 +119,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(dashboard.router)
     app.include_router(power.router)
     app.include_router(settings_api.router)
+    app.include_router(reports.router)
     return app
 
 

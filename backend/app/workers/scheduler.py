@@ -44,6 +44,7 @@ CONSOLIDATION_CRON = {"hour": 0, "minute": 30}  # Europe/Madrid (docs/architectu
 STOPS_CRON = {"hour": 3, "minute": 30}  # tras la consolidación del día
 PURGE_CRON = {"hour": 4, "minute": 30}  # TTL de coordenadas (T24)
 WEATHER_CRON = {"hour": 5, "minute": 30}  # reconsulta antes del informe 06:00
+DAILY_REPORT_CRON = {"hour": 6, "minute": 0}  # generación (sin envío) del día anterior
 
 
 def ws_url_from(base_url: str) -> str:
@@ -260,6 +261,66 @@ class IngestionContext:
                     extra={"job_key": "weather_sync", "status": "error"},
                 )
 
+    async def daily_report_job(self) -> None:
+        """Informe diario del día anterior: SOLO generación, sin envío."""
+        from app.reports.service import daily_period, generate_report
+
+        day = yesterday_local(datetime.now(UTC), self.tz)
+        async with self.factory() as db:
+            try:
+                start, end_exclusive = daily_period(day)
+                report = await generate_report(
+                    db,
+                    self.settings,
+                    report_type="daily",
+                    period_start=start,
+                    period_end_exclusive=end_exclusive,
+                )
+                logger.info(
+                    "Informe diario %s generado (revisión %d, sin envío)",
+                    day.isoformat(),
+                    report.revision,
+                    extra={"job_key": "report_daily", "status": "ok"},
+                )
+            except Exception as exc:
+                await db.rollback()
+                logger.warning(
+                    "Informe diario de %s fallido: %s",
+                    day.isoformat(),
+                    type(exc).__name__,
+                    extra={"job_key": "report_daily", "status": "error"},
+                )
+
+    async def weekly_report_job(self) -> None:
+        """Informe semanal (semana ISO anterior): SOLO generación, sin envío."""
+        from app.reports.service import generate_report, weekly_period
+
+        monday = datetime.now(UTC).astimezone(self.tz).date()
+        start, end_exclusive = weekly_period(monday - timedelta(days=7))
+        async with self.factory() as db:
+            try:
+                report = await generate_report(
+                    db,
+                    self.settings,
+                    report_type="weekly",
+                    period_start=start,
+                    period_end_exclusive=end_exclusive,
+                )
+                logger.info(
+                    "Informe semanal %s generado (revisión %d, sin envío)",
+                    start.isoformat(),
+                    report.revision,
+                    extra={"job_key": "report_weekly", "status": "ok"},
+                )
+            except Exception as exc:
+                await db.rollback()
+                logger.warning(
+                    "Informe semanal de %s fallido: %s",
+                    start.isoformat(),
+                    type(exc).__name__,
+                    extra={"job_key": "report_weekly", "status": "error"},
+                )
+
 
 async def run_worker(settings: Settings) -> None:
     """Arranca el worker único (o termina si otra instancia tiene el lock)."""
@@ -328,6 +389,26 @@ async def run_worker(settings: Settings) -> None:
         **WEATHER_CRON,
         timezone=settings.app_timezone,
         id="weather_sync",
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        context.daily_report_job,
+        "cron",
+        **DAILY_REPORT_CRON,
+        timezone=settings.app_timezone,
+        id="report_daily",
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        context.weekly_report_job,
+        "cron",
+        day_of_week="mon",
+        hour=6,
+        minute=0,
+        timezone=settings.app_timezone,
+        id="report_weekly",
         max_instances=1,
         coalesce=True,
     )

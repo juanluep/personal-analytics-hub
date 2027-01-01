@@ -14,11 +14,13 @@ from app.models.mobility import (
     PlaceCorrection,
     Visit,
 )
+from app.models.reports import AppSetting, Report
 from app.models.sources import DataSource, Entity
 from app.models.weather import WeatherDaily
 
 __all__ = [
     "ActivityDaily",
+    "AppSetting",
     "AuditEvent",
     "Base",
     "ClimateDaily",
@@ -35,6 +37,7 @@ __all__ = [
     "Place",
     "PlaceCandidate",
     "PlaceCorrection",
+    "Report",
     "StateEvent",
     "User",
     "UserSession",
